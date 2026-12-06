@@ -101,7 +101,8 @@ export function runSidebar() {
   }
 
   function render(s) {
-    const W = s.cols, H = s.rows;
+    // The pane's last row is left to the edge ring at the end of render(): the sidebar is laid out above it.
+    const W = s.cols, H = s.rows - 1;
     const snap = agentsSnapshot();
     const g = game();
     const agents = snap.agents;
@@ -401,6 +402,12 @@ export function runSidebar() {
       s.fill(0, hy, W, text.length, C.ink, C.soft);
       text.forEach((line, i) => s.put(1, hy + i, clip(line, W - 2), { fg: C.soft }));
     }
+
+    // Rex fills a pane's padding with its edge cells' colour, and tints an unfocused pane with it:
+    // red edges washed the whole sidebar pink. Edge cells get the dark ink; the housing art is drawn
+    // over them, so the sidebar looks the same.
+    for (let y = 0; y <= H; y++) for (const x of [0, W - 1]) s.cells[y][x].bg = C.ink;
+    for (let x = 0; x < W; x++) s.cells[0][x].bg = s.cells[H][x].bg = C.ink;
   }
 
   const toggleSort = () => call("setSort", sort() === "grouped" ? "priority" : "grouped").catch((error) => say(error.message));
