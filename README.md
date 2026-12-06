@@ -53,13 +53,15 @@ Stone and trade evolutions need the item: Fire, Water, Thunder, Leaf and Moon St
 
 ### Wild encounters
 
-![A wild Snorlax appeared over the workspace, with catch odds for each ball](docs/wild-encounter.png)
+![The battle stage: a wild Eevee on a painted Gen 1 field, its catch odds, your lead Charmander and the ball menu](docs/wild-encounter.png)
 
 - **3 free Poke Balls** per encounter, then any Poke Balls in your bag. Great Balls (×1.5) and Ultra Balls (×2) come from the bag too.
 - Base odds: **60%** for most, **35%** for final evolutions and for legendaries, which come from milestones (a bird for three weekly quests in a row, Mewtwo for the Champion, Mew after the other 150) and wait until caught. 40% of wild Pokemon are species you don't have yet.
 - **Keep working and it weakens.** Each task finished while it waits adds 25% to your odds, up to three times.
 - **The tall grass** holds up to 5 wild Pokemon. Each waits 24 hours, then leaves. Nothing opens on its own: the sidebar shows `Tall grass 2/5`; open it with `e`, a click or `ctrl+a e` and pick which one to throw at.
 - **The battle** is a painted Gen 1 stage: a backdrop, turf pads and name boxes as PNG art, with the CATCH odds and your lead's XP drawn live on top. A throw plays out before the result: the ball arcs over, the Pokemon goes inside, the ball wobbles 1 to 3 times, then Gotcha! with stars, a breakout, or the Pokemon runs off.
+
+  ![A Poke Ball arcs over, pulls Eevee in, wobbles and clicks: Gotcha!](docs/throw.gif)
 - A toast for a new one depends on `pokedex set alert`: `smart` (the default) only while no agent is working, `on` always, `off` never.
 
 ### Hard mode
@@ -149,7 +151,7 @@ On the trainer card: `p` party, `c` starter, `g` a waiting gift, `1`-`3` reroll 
 
 ## The sidebar, top to bottom
 
-![The Pokedex sidebar beside two Claude Code panes: six projects, each with a partner Pokemon](docs/sidebar.png)
+![The painted Pokedex sidebar: four projects with their partner Pokemon, agents grouped by status, and the selected agent waiting on you](docs/sidebar.png)
 
 - **The brand plate**: the lens and three status lights (yellow when an agent needs you, cyan when one is working).
 - **PROJECTS / SESSIONS**: each session is a heading band, its tabs are rows under it with the mascot of the agent in that tab and a mark (`!` needs you, `*` done, a spinner while working). Click a row to go to that tab.
