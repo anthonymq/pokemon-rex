@@ -3,6 +3,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { ROOT, STATE_DIR, settings, readJson, writeJson } from "./herdr.js";
+import { newAnimatedLayer } from "./dialogs.js";
 
 const CANDIDATES = [
   process.env.REX_BIN,
@@ -103,8 +104,8 @@ export function openFloat(session, win, name, { args = [], focus = true, place =
   const w = Math.min(0.96, wantW / cells.cols), h = Math.min(0.94, wantH / cells.rows);
   const x = place === "right" ? 1 - w - 0.01 : (1 - w) / 2;
   const y = place === "center" ? (1 - h) / 2 : 0.03;
-  return api(session, "session.new_layer", {
-    window_id: win.window_id, bounds: [x, y, w, h], focus, layout: { block: command(name, args) },
+  return newAnimatedLayer(session, {
+    window_id: win.window_id, bounds: [x, y, w, h], focus, place, layout: { block: command(name, args) },
   });
 }
 

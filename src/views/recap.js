@@ -5,7 +5,7 @@
 import path from "node:path";
 import { remoteState, STATE_DIR, readJson, writeJson } from "herdr";
 import { game, partyOf, progress, nameOf } from "../game.js";
-import { artOf, streakNow } from "../core.js";
+import { artOf, streakNow, keepDialogAlive } from "../core.js";
 import { C, runApp, clip, len } from "../term.js";
 import { plate, section } from "./chrome.js";
 
@@ -31,7 +31,8 @@ export function dueRecap(g, now = new Date()) {
 }
 
 export function runRecap(args = []) {
-  const asked = args.find((a) => /^\d{4}-\d{2}-\d{2}$/.test(a)) ?? null;
+  const dayIn = (list) => list.find((a) => /^\d{4}-\d{2}-\d{2}$/.test(a)) ?? null;
+  let asked = dayIn(args);
   function render(s) {
     const W = s.cols, H = s.rows;
     s.fill(0, 0, W, H, C.red, C.cream);
@@ -95,4 +96,6 @@ export function runRecap(args = []) {
     s.put(2, H - 1, clip("q close", W - 4), { fg: C.rose });
   }
   const app = runApp({ render, onEvent: (ev) => { if (ev.key === "q" || ev.key === "escape") app.quit(); }, tick: 1000 });
+  // Hidden on close and shown again for the next request, which may ask for another day.
+  keepDialogAlive(app, (next) => { asked = dayIn(next); });
 }

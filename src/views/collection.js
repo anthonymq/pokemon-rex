@@ -4,7 +4,7 @@
 // lit on tonal tiles, Pokemon still missing shaded on the bare screen.
 import { POKEMON } from "../pokemon.js";
 import { game, projectLabel } from "../game.js";
-import { caught, partnerOf, sprite, artOf } from "../core.js";
+import { caught, partnerOf, sprite, artOf, keepDialogAlive } from "../core.js";
 import { call, shareOnX, shareMessage } from "../client.js";
 import { C, runApp, clip, len } from "../term.js";
 import { plate } from "./chrome.js";
@@ -146,4 +146,5 @@ export function runCollection(args) {
     if (ev.char) query += ev.char;
   }
   const app = runApp({ render, onEvent });
+  keepDialogAlive(app);
 }

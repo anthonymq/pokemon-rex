@@ -3,7 +3,7 @@
 // said about it: the Pokemon of its title (subSpecies), its status, its title and latest message.
 // `pokedex open party <block>`, or the +n chip and `a` in the sidebar. It follows agents.json live.
 import { projectLabel } from "../game.js";
-import { agentsSnapshot, artOf, sprite, subSpecies } from "../core.js";
+import { agentsSnapshot, artOf, sprite, subSpecies, keepDialogAlive } from "../core.js";
 import { C, runApp, clip, len } from "../term.js";
 import { plate } from "./chrome.js";
 
@@ -11,7 +11,7 @@ const WORD = { working: "WORKING", blocked: "NEEDS YOU", done: "DONE", idle: "WA
 const ORDER = { blocked: 0, working: 1, idle: 2, done: 3 };
 
 export function runParty(args = []) {
-  const block = args.find((a) => !a.startsWith("--")) ?? null;
+  let block = args.find((a) => !a.startsWith("--")) ?? null;
   let scroll = 0;
   function render(s) {
     const W = s.cols, H = s.rows;
@@ -54,4 +54,6 @@ export function runParty(args = []) {
     else if (ev.key === "k" || ev.key === "up" || ev.wheel < 0) scroll = Math.max(0, scroll - 1);
   }
   const app = runApp({ render, onEvent, tick: 1000 });
+  // Hidden on close and shown again for the next request, which may name another agent.
+  keepDialogAlive(app, (next) => { block = next.find((a) => !a.startsWith("--")) ?? block; scroll = 0; });
 }

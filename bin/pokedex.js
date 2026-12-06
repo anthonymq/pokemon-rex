@@ -4,10 +4,10 @@ import fs from "node:fs";
 import path from "node:path";
 import os from "node:os";
 import { shared, STATE_DIR, readJson } from "../src/herdr.js";
-import { game, partyOf, trainerLevel, nameOf, projectLabel, options, CAUGHT, GAME, GIFTS, PARTNERS, WILD_MAX, RULES_VERSION, STREAK_NEED } from "../src/game.js";
+import { game, partyOf, trainerLevel, nameOf, projectLabel, options, CAUGHT, GAME, GIFTS, PARTNERS, WILD_MAX, ENCOUNTER_MS, RULES_VERSION, STREAK_NEED } from "../src/game.js";
 import { call, connect, loadState, serverDir, shareOnX, shareMessage, OUTBOX } from "../src/client.js";
 import { agentsSnapshot, caught, daemonPid, ensureDaemon, openDialog, wildNow, streakNow, weekNow, rulesMismatch, LOG_FILE } from "../src/core.js";
-import { toggleSidebar } from "../src/rex.js";
+import { toggleSidebar, ownSession } from "../src/rex.js";
 
 const [cmd = "help", ...args] = process.argv.slice(2);
 const flag = (name) => {
@@ -33,7 +33,7 @@ const dexId = (text) => {
 
 // The game is the Pokedex server's: views follow it live, one-shot commands read it once.
 const VIEWS = ["sidebar", "collection", "trainer", "encounter", "toast", "recap", "party"];
-const READS = ["open", "status", "catch", "release", "spawn", "import-herdr", "set"];
+const READS = ["open", "wild", "status", "catch", "release", "spawn", "import-herdr", "set"];
 const optionsLine = (o = options()) => `alert ${o.alert} · hard mode ${o.hardMode ? "on" : "off"}`;
 if (VIEWS.includes(cmd)) {
   ensureDaemon();
@@ -55,7 +55,7 @@ switch (cmd) {
   case "sidebar": (await import("../src/views/sidebar.js")).runSidebar(); break;
   case "collection": (await import("../src/views/collection.js")).runCollection(args); break;
   case "trainer": (await import("../src/views/trainer.js")).runTrainer(); break;
-  case "encounter": (await import("../src/views/encounter.js")).runEncounter(); break;
+  case "encounter": (await import("../src/views/encounter.js")).runEncounter(args); break;
   case "toast": (await import("../src/views/toast.js")).runToast(); break;
   case "recap": (await import("../src/views/recap.js")).runRecap(args); break;
   case "party": (await import("../src/views/subparty.js")).runParty(args); break;
@@ -78,9 +78,33 @@ switch (cmd) {
       break;
     }
     const pick = flag("pick");
+    let index = flag("index");
+    const identity = flag("wild");
+    if (identity) {
+      const current = wildNow(game()).findIndex((e) => `${e.id}:${e.at}` === identity);
+      if (current < 0) need({ ok: false, error: "that wild Pokemon is no longer waiting" });
+      index = String(current);
+    }
+    if (index !== null && (name !== "encounter" || !/^\d+$/.test(index) || Number(index) >= wildNow(game()).length)) {
+      need({ ok: false, error: "--index must name a waiting Pokemon (zero based)" });
+    }
     // recap takes a day (YYYY-MM-DD, else the last work day); party takes the agent's block.
     const extra = name === "recap" || name === "party" ? args.slice(1).filter((a) => !a.startsWith("--")) : [];
-    need(openDialog(session(), target(), name, pick ? ["--pick", pick] : extra));
+    need(openDialog(session(), target(), name, index !== null ? ["--index", index] : pick ? ["--pick", pick] : extra));
+    break;
+  }
+
+  case "agents": {
+    const snap = agentsSnapshot();
+    console.log(JSON.stringify(snap.agents.map((a) => ({ ...a, mascot: nameOf(a.partner), projectLabel: projectLabel(a.project) }))));
+    break;
+  }
+  case "wild": {
+    const wild = wildNow(game()).map((e, index) => ({
+      ...e, index, name: nameOf(e.id), expiresIn: Math.max(0, e.at + ENCOUNTER_MS - Date.now()),
+    }));
+    if (args.includes("--json")) console.log(JSON.stringify(wild));
+    else console.log(wild.map((e) => `${e.index} ${e.name} (${e.balls} balls)`).join("\n") || "The tall grass is empty.");
     break;
   }
 
@@ -187,6 +211,9 @@ switch (cmd) {
   pokedex open collection    KANTO DEX (add --pick <project> to choose its mascot)
   pokedex open trainer       trainer card: party, starter, gifts
   pokedex open encounter     the tall grass: wild Pokemon waiting for you
+                            add --index <n> to select one (zero based)
+  pokedex wild --json        waiting wild Pokemon for the native picker
+  pokedex agents --json      agent snapshot with mascot and project names
   pokedex open recap [day]   trainer's log: the last work day (or YYYY-MM-DD)
   pokedex open party <block> an agent's sub-agents
   pokedex status             daemon, trainer, options and agents, as text

@@ -5,6 +5,8 @@ import { ROOT, STATE_DIR, readJson, settings, shared, remoteState } from "./herd
 import { PARTNERS, CAUGHT, ENCOUNTER_MS, RULES_VERSION, projectLabel, savedKey, quests, liveStreak, liveWeek, gymView, shouldAlert, defaultPartner as basePartner } from "./game.js";
 import { BUN, CLI, LABELS, view, findWindow, windowBlocks, labelOf, openFloat, api } from "./rex.js";
 import { FRAMES } from "./anim.js";
+import { showDialog, forgetDialog } from "./dialogs.js";
+export { keepDialogAlive, hideDialog, dialogRequest } from "./dialogs.js";
 
 export const AGENTS_FILE = path.join(STATE_DIR, "agents.json");
 export const PID_FILE = path.join(STATE_DIR, "daemon.pid");
@@ -124,9 +126,12 @@ export function openDialog(session, target, name, args = []) {
   if (!win) return { ok: false, error: "no window" };
   const open = windowBlocks(win).find((b) => labelOf(win, b.block) === LABELS[name]);
   if (open) {
-    // A picker for another project replaces the open one.
-    if (!args.length) return api(session, "session.focus_block", { block_id: open.block });
-    api(session, "block.close", { block_id: open.block });
+    const shown = showDialog(session, open, args);
+    if (shown.ok) return shown;
+    // An exited process or a view without support for changed args is replaced.
+    const closed = api(session, "session.close_layer", { layer_id: open.layer });
+    if (!closed.ok) return closed;
+    forgetDialog(open.block);
   }
   return openFloat(session, win, name, { args, focus: true, place: name === "encounter" ? "top" : "center" });
 }

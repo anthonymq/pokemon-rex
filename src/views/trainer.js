@@ -5,7 +5,7 @@
 // instead of light slabs, amber for what's best (the lead, Gold quests, shinies).
 import { remoteState } from "herdr";
 import { game, partyOf, progress, nameOf, options, BADGES, MEDALS, GYMS, ITEMS, GIFTS, DAYCARE, TUTORIAL, TIERS, STREAK_NEED } from "../game.js";
-import { caught, sprite, artOf, badgeArt, questsNow, streakNow, weekNow, gymNow } from "../core.js";
+import { caught, sprite, artOf, badgeArt, questsNow, streakNow, weekNow, gymNow, keepDialogAlive } from "../core.js";
 import { call, shareOnX, shareMessage } from "../client.js";
 import { C, runApp, clip, len } from "../term.js";
 import { plate } from "./chrome.js";
@@ -278,4 +278,5 @@ export function runTrainer() {
     if (ev.key === "escape" || ev.key === "q" || ev.key === "enter") app.quit();
   }
   const app = runApp({ render, onEvent });
+  keepDialogAlive(app);
 }
