@@ -14,7 +14,7 @@ const flag = (name) => {
   const i = args.indexOf(`--${name}`);
   return i >= 0 && args[i + 1] && !args[i + 1].startsWith("--") ? args[i + 1] : null;
 };
-const session = () => flag("session") || process.env.REX_SESSION;
+const session = () => flag("session") || ownSession();
 const target = () => ({ block: flag("block") || process.env.REX_BLOCK || undefined, window: flag("window") || undefined });
 const need = (r) => {
   if (r?.ok === false) {

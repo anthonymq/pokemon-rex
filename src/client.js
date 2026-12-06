@@ -6,6 +6,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { ROOT, STATE_DIR, settings, setRemote, readJson } from "./herdr.js";
+import { ownSession } from "./rex.js";
 
 // The server's port: POKEDEX_PORT, `server.port` in Rex's config.json, else `port` in the server's own
 // config.json (where the server reads it), else 7151.
@@ -110,7 +111,7 @@ export async function loadState() {
     }
   }
 }
-export const call = (action, ...args) => callFrom(process.env.REX_SESSION, action, ...args);
+export const call = (action, ...args) => callFrom(ownSession(), action, ...args);
 
 // --- What agents did, kept when the server can't be reached. Each report carries when it happened;
 // one the server can't take now waits in OUTBOX and is sent later, oldest first (the server counts it

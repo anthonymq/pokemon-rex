@@ -10,10 +10,10 @@ import { game, partyOf, progress, trainerLevel, projectLabel, savedKey, nameOf, 
 import { needsExplainer } from "./party.js";
 import { dueRecap } from "./recap.js";
 import { agentsSnapshot, notes, sprite, artOf, frameOf, FRAME_MS, subSpecies, badgeArt, caught, ensureDaemon, openDialog, daemonPid, wildNow, streakNow, weekNow, rulesMismatch, NOTE_MS, GOTO_FILE } from "../core.js";
-import { api, rex, view, findWindow, fitColumns } from "../rex.js";
+import { api, rex, view, findWindow, fitColumns, ownSession } from "../rex.js";
 import { C, runApp, clip, len, ago } from "../term.js";
 
-const SESSION = process.env.REX_SESSION;
+const SESSION = ownSession();
 const BLOCK = process.env.REX_BLOCK;
 const WORDS = { working: "WORKING", blocked: "NEEDS YOU", done: "DONE", idle: "IDLE" };
 const GROUPS = [["blocked", "NEEDS YOU"], ["done", "DONE"], ["working", "WORKING"], ["idle", "IDLE"]];

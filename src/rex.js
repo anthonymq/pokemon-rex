@@ -32,6 +32,22 @@ export const blockCall = (session, block, method, args) =>
   rex(["block", "call", "-s", session, "-b", block, method, ...(args ? [JSON.stringify(args)] : [])]);
 
 export const sessions = () => rex(["ls", "--json"]).value?.sessions ?? [];
+// The session a block is in, or null.
+export function sessionOfBlock(block) {
+  if (!block) return null;
+  for (const s of sessions()) {
+    const blocks = rex(["block", "ls", "-s", s.session_id, "--json"]).value?.blocks ?? [];
+    if (blocks.some((b) => b.block_id === block)) return s.session_id;
+  }
+  return null;
+}
+// This pane's session. Rex gives its panes REX_BLOCK, but newer versions no longer set
+// REX_SESSION: then it's the session holding REX_BLOCK, looked up once.
+let own;
+export function ownSession() {
+  if (own === undefined) own = process.env.REX_SESSION || sessionOfBlock(process.env.REX_BLOCK) || null;
+  return own;
+}
 export const view = (session) => api(session, "session.view").value;
 
 // Every tiled or floating block of a window with its rect, as fractions of the window.
