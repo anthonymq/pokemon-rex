@@ -59,6 +59,7 @@ Stone and trade evolutions need the item: Fire, Water, Thunder, Leaf and Moon St
 - Base odds: **60%** for most, **35%** for final evolutions and for legendaries, which come from milestones (a bird for three weekly quests in a row, Mewtwo for the Champion, Mew after the other 150) and wait until caught. 40% of wild Pokemon are species you don't have yet.
 - **Keep working and it weakens.** Each task finished while it waits adds 25% to your odds, up to three times.
 - **The tall grass** holds up to 5 wild Pokemon. Each waits 24 hours, then leaves. Nothing opens on its own: the sidebar shows `Tall grass 2/5`; open it with `e`, a click or `ctrl+a e` and pick which one to throw at.
+- **The battle** is a painted Gen 1 stage: a backdrop, turf pads and name boxes as PNG art, with the CATCH odds and your lead's XP drawn live on top. A throw plays out before the result: the ball arcs over, the Pokemon goes inside, the ball wobbles 1 to 3 times, then Gotcha! with stars, a breakout, or the Pokemon runs off.
 - A toast for a new one depends on `pokedex set alert`: `smart` (the default) only while no agent is working, `on` always, `off` never.
 
 ### Hard mode
@@ -119,8 +120,12 @@ Also playing in [pokemon-herdr](https://github.com/anthonymq/pokemon-herdr)? It 
 | `ctrl+a t` | `pokedex_trainer` | The trainer card. |
 | `ctrl+a e` | `pokedex_encounter` | The tall grass: the waiting wild Pokemon, focused so you can throw. |
 | `ctrl+a l` | `pokedex_recap` | The trainer's log: your last work day. |
+| `ctrl+a a` | `pokedex_go_to_agent` | Rex's own command palette lists your agents (mascot, project, task, status), most urgent first; pick one to go to it. |
+| `ctrl+a w` | `pokedex_tall_grass` | The command palette lists the wild Pokemon waiting; pick one and the battle opens on it. |
 
-All six are in the command palette under "Pokedex". Change the keys in `pokedex/init.lua` if they clash with yours.
+Dialogs slide in (the battle drops from the top, the others grow from the center). `q` or `Escape` hides a dialog instead of closing it, so opening it again brings the same pane back at once.
+
+All eight are in the command palette under "Pokedex". Change the keys in `pokedex/init.lua` if they clash with yours.
 
 In the sidebar:
 
@@ -155,7 +160,11 @@ On the trainer card: `p` party, `c` starter, `g` a waiting gift, `1`-`3` reroll 
 
 **News** (evolutions, badges, a "Welcome back!" summary) shows as a small floating pane at the top right of the session it happened in, for 7 seconds, without taking focus. Small news (level-ups, found items, quests) only shows in the sidebar's news row; the server sums it up in the "Welcome back!" note after 2 hours away.
 
-**Tab names.** Rex's own sidebar can't hold custom content, but it shows tab names. With `labels.enabled`, a tab holding an agent is named after its mascot, such as `Meowth · rex`. Only tabs still carrying Rex's default name are renamed; a tab you named yourself is left alone.
+**Tab names.** Rex's own sidebar can't hold custom content, but it shows tab names. With `labels.enabled`, a tab holding an agent is named after its mascot, such as `Meowth · rex`. Only tabs still carrying Rex's default name are renamed; a tab you named yourself is left alone. Agent panes get the same treatment with the mascot's level, such as `Pikachu Lv12 · kanto-web`.
+
+**Rex-native alerts.** The sidebar reports its news to Rex with the program status protocol (OSC 7501, `app=pokedex`): a waiting wild Pokemon shows as blocked, an evolution or a badge as done, then it goes back to idle. Rex shows it as the tab's indicator, the Dock badge, a system notification and its sound. The daemon never counts Pokedex panes as agents. `toasts.enabled` turns these off too.
+
+**The housing** behind the sidebar is painted: the red Kanto MK-I shell and its screen bezels are PNG slices drawn under the text.
 
 ---
 
@@ -243,7 +252,7 @@ POKEDEX_DUMP=/tmp/frame.json POKEDEX_SIZE=100x34 bun bin/pokedex.js collection
 python3 tools/preview.py /tmp/frame.json /tmp/frame.png
 ```
 
-`python3 tools/make_art.py` redraws `assets/ui/`: the lens, the lights and the pixel-font glyph strips.
+`python3 tools/make_art.py` redraws `assets/ui/`: the lens, the lights and the pixel-font glyph strips. `python3 tools/make_housing.py` redraws the sidebar housing slices (`assets/ui/housing-*.png`) and `python3 tools/make_battle.py` the battle backdrop, boxes and Poke Balls (`battle-*.png`, `ball-*.png`).
 
 | File | |
 | --- | --- |
