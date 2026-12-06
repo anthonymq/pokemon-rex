@@ -4,7 +4,7 @@
 
 ![A one-minute tour: partners, XP, an evolution, a wild Snorlax, the Kanto Dex and the trainer card](docs/demo.gif)
 
-Claude Code is porting a town map. Codex is fixing a step counter. Beside them, in a red Kanto Pokedex, Pikachu and Eevee bob along while they work.
+Claude Code is porting a town map. Codex is fixing a step counter. Beside them, in a red Kanto Pokedex, Pikachu and Eevee play their Black/White animations while they work.
 
 Then a task finishes. XP lands. Charmander hits Lv 16 and evolves on its own. And sometimes a wild Snorlax shows up in the tall grass, waiting for you to finish what you're doing.
 
@@ -15,7 +15,9 @@ Then a task finishes. XP lands. Charmander hits Lv 16 and evolves on its own. An
 | When | What you see |
 | --- | --- |
 | An agent starts in a project | The project gets a mascot Pokemon. |
-| An agent is working | The mascot bobs in the sidebar. |
+| An agent is working | Its mascot plays its animation, frame by frame, on its tile in the sidebar. |
+| An agent sends out sub-agents | They join its party: busy ones show as small portraits on its tile, `a` lists them all. |
+| A new day starts | The **trainer's log** opens once with your last work day: turns, time, XP, quests, streak, wild Pokemon, your lead's progress and that day's catches. |
 | An agent finishes a task | **10 XP, +5 per minute it ran, up to 50**, to your party's lead. Level-ups, then evolutions at the real Gen 1 levels. |
 | The turn made a commit | **+20 XP.** |
 | An agent is waiting on you | It jumps to the top under **NEEDS YOU**, in amber, blinking `!`. Answer within 2 minutes: +25% XP on that project's next task. |
@@ -116,8 +118,9 @@ Also playing in [pokemon-herdr](https://github.com/anthonymq/pokemon-herdr)? It 
 | `ctrl+a d` | `pokedex_collection` | The Kanto Dex. |
 | `ctrl+a t` | `pokedex_trainer` | The trainer card. |
 | `ctrl+a e` | `pokedex_encounter` | The tall grass: the waiting wild Pokemon, focused so you can throw. |
+| `ctrl+a l` | `pokedex_recap` | The trainer's log: your last work day. |
 
-All five are in the command palette under "Pokedex". Change the keys in `pokedex/init.lua` if they clash with yours.
+All six are in the command palette under "Pokedex". Change the keys in `pokedex/init.lua` if they clash with yours.
 
 In the sidebar:
 
@@ -126,11 +129,14 @@ In the sidebar:
 | `h` `j` `k` `l` or arrows | select an agent |
 | `enter` or click | go to that agent's tab and focus its pane |
 | `p` or right-click | choose the project's mascot from your catches |
+| `a` or the `+n` chip | the agent's party: its sub-agents, each with its Pokemon, status and latest message |
+| `f` | pin the agent to the top, under PINNED (again to unpin) |
+| `L` | the trainer's log |
 | `s` | group agents by priority or by session |
 | `d` `t` `e` | Kanto Dex, trainer card (party, starter, gifts), tall grass |
 | `?` `q` | help, close |
 
-On the battle card: `←` `→` choose a Pokemon, `1` Poke Ball, `2` Great Ball, `3` Ultra Ball, `r` run, `q` close (they keep waiting). Or click.
+On the battle stage: `←` `→` choose a Pokemon, `1` Poke Ball, `2` Great Ball, `3` Ultra Ball, `r` run, `q` close (they keep waiting). Or click.
 
 On the trainer card: `p` party, `c` starter, `g` a waiting gift, `1`-`3` reroll one of today's quests, `s` share on X, `q` close. Or click.
 
@@ -142,7 +148,7 @@ On the trainer card: `p` party, `c` starter, `g` a waiting gift, `1`-`3` reroll 
 
 - **The brand plate**: the lens and three status lights (yellow when an agent needs you, cyan when one is working).
 - **PROJECTS / SESSIONS**: each session is a heading band, its tabs are rows under it with the mascot of the agent in that tab and a mark (`!` needs you, `*` done, a spinner while working). Click a row to go to that tab.
-- **POKEMON / AGENTS**: the Kanto Dex button, then one tile per agent under NEEDS YOU, DONE, WORKING and IDLE.
+- **POKEMON / AGENTS**: the Kanto Dex button, then one tile per agent under PINNED, NEEDS YOU, DONE, WORKING and IDLE. A tile is the mascot over a nameplate with the project's name, as in pokemon-herdr; a working mascot plays its animation (shiny ones bob, having no frames), a blocked tile glows amber, and a `+n` chip with small portraits shows its sub-agents. Owned shinies use their shiny art everywhere.
 - **The agent card**: project, status, mascot, program, its task, and your lead's level and XP strip.
 - **The news row**: the latest news, else what waits on the trainer card (`Choose your starter`, a gift), else the tall grass.
 - **The trainer strip**: trainer level, streak, badges. Click it for the trainer card.
@@ -189,11 +195,14 @@ pokedex toggle                 # sidebar in this window
 pokedex open collection        # add --pick <project> for the mascot picker
 pokedex open trainer           # also the party, the starter choice and gifts
 pokedex open encounter
+pokedex open recap             # the trainer's log; add a day (YYYY-MM-DD) for another one
+pokedex open party <block>     # an agent's sub-agents
 pokedex status                 # daemon, trainer, options and agents as text
                                # also any reports queued for the server, and a rules mismatch
 pokedex set alert smart        # off | on | smart: toasts for new wild Pokemon
 pokedex set hard-mode off      # on: mascots can faint
 pokedex catch 25               # debug only (server started with POKEDEX_DEBUG=1); release 25 undoes it
+pokedex spawn 143              # debug only: a wild Snorlax (no number: any) in the tall grass, then the battle
 pokedex stop | log             # the daemon
 ```
 
@@ -216,7 +225,9 @@ Rex has no native mods or layouts, so this is a terminal app: a sidebar pane and
 
 - No window chrome: Rex's own tabs, pane frames and status stay as they are.
 - `enter` in the sidebar shows the agent's tab only when Remote Control is on in Rex's settings. With it off, the sidebar remembers the pick and `ctrl+a g` takes you there.
-- Pins, drag reordering and the alerts drawer are not ported.
+- Drag reordering and the alerts drawer are not ported: Rex's tabs are its own, and `ctrl+a g` jumps to the agent that needs you.
+- Rex's sub-agents are records an agent reports beside its own, not terminals, so their party lists what the agent said about them; there is no field log, SAY or STOP for them.
+- A preview frame (`POKEDEX_DUMP`) never starts the daemon.
 - The blocked pulse is a blinking `!` (terminal pictures can't fade).
 
 ---
@@ -242,7 +253,8 @@ python3 tools/preview.py /tmp/frame.json /tmp/frame.png
 | `src/core.js` | mascots, news, toasts, opening dialogs |
 | `src/rex.js` | `rex` CLI wrappers: views, splits, floating panes |
 | `src/term.js`, `src/png.js` | the TUI kit: cells, kitty pictures, input; sprite cropping |
-| `src/views/` | sidebar, collection, trainer (with `party.js`: party, starter, gifts, the New Pokedex tour), encounter, toast; `chrome.js` is their shared header |
+| `src/views/` | sidebar, collection, trainer (with `party.js`: party, starter, gifts, the New Pokedex tour), encounter (the battle stage), recap (the trainer's log), subparty (an agent's sub-agents), toast; `chrome.js` is their shared header |
+| `src/anim.js`, `assets/pokemon/anim/` | the working animations: PNG frames cut from PokeAPI's Black/White sprites, copied from pokemon-herdr |
 | `tools/` | `make_art.py` draws the UI art, `preview.py` renders a dumped frame |
 | `init.lua` | Rex actions and keys |
 

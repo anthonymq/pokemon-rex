@@ -11,7 +11,11 @@ license is in [LICENSE-APACHE-2.0.txt](LICENSE-APACHE-2.0.txt).
 That license does not cover the artwork:
 
 - `assets/pokemon/` (151 sprites) and `assets/badges/` (eight Kanto badges)
-  come from the PokeAPI sprites repository by way of pokemon-herdr. This
+  come from the PokeAPI sprites repository by way of pokemon-herdr. So do
+  `assets/pokemon/shiny/` (`sprites/pokemon/shiny/<id>.png`) and the animation
+  frames in `assets/pokemon/anim/<id>/`, which pokemon-herdr's
+  `scripts/anim-frames.py` cuts from the repository's
+  `sprites/pokemon/versions/generation-v/black-white/animated/<id>.gif`. This
   package grants no rights to Pokemon artwork or names.
 - `assets/sounds/` holds pokemon-herdr's two synthesized jingles, not game audio.
 - `assets/fonts/PxPlus_IBM_VGA_8x16.ttf` is the PxPlus IBM VGA font from the
