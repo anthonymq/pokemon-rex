@@ -4,11 +4,12 @@
 // detail card for the selected agent, and the trainer strip.
 import fs from "node:fs";
 import path from "node:path";
-import { shared, writeJson, remoteState, ROOT } from "herdr";
+import { shared, writeJson, readJson, remoteState, ROOT, STATE_DIR } from "herdr";
 import { call } from "../client.js";
 import { game, partyOf, progress, trainerLevel, projectLabel, savedKey, nameOf, BADGES, WILD_MAX, STREAK_NEED } from "../game.js";
 import { needsExplainer } from "./party.js";
-import { agentsSnapshot, notes, sprite, badgeArt, caught, ensureDaemon, openDialog, daemonPid, wildNow, streakNow, weekNow, rulesMismatch, NOTE_MS, GOTO_FILE } from "../core.js";
+import { dueRecap } from "./recap.js";
+import { agentsSnapshot, notes, sprite, artOf, frameOf, FRAME_MS, subSpecies, badgeArt, caught, ensureDaemon, openDialog, daemonPid, wildNow, streakNow, weekNow, rulesMismatch, NOTE_MS, GOTO_FILE } from "../core.js";
 import { api, rex, view, findWindow, fitColumns } from "../rex.js";
 import { C, runApp, clip, len, ago } from "../term.js";
 
@@ -30,6 +31,9 @@ const plain = { crop: false };
 export function runSidebar() {
   ensureDaemon();
   let sel = 0, scroll = 0, listScroll = 0, spin = 0, message = null, order = [], help = false, perRow = 1;
+  // Set by each frame when a working agent's animated sprite is on screen: then a faster timer
+  // redraws for its next animation frame (FRAME_MS); otherwise only the usual tick does.
+  let animating = false;
   let listBox = { top: 0, bottom: 0 };
   // The tab this sidebar sits in: its row is the highlighted one, as the current space is in Herdr.
   let myWindow = null;
@@ -61,7 +65,23 @@ export function runSidebar() {
     try { fs.unlinkSync(GOTO_FILE); } catch {} // shown already; ctrl+a g goes back to "most urgent"
   }
 
-  function groups(agents) {
+  // Pinned agents (`f`) stay at the top of the list, under PINNED, as pokemon-herdr pins them; kept
+  // in pins.json by block, and dropped once the agent is gone.
+  const PINS_FILE = path.join(STATE_DIR, "pins.json");
+  const pins = () => new Set(readJson(PINS_FILE, []));
+  function togglePin(a) {
+    if (!a) return say("No agent selected");
+    const p = pins(), live = new Set(agentsSnapshot().agents.map((x) => x.block));
+    p.has(a.block) ? p.delete(a.block) : p.add(a.block);
+    writeJson(PINS_FILE, [...p].filter((b) => live.has(b)));
+  }
+  function groups(all) {
+    const pinned = pins();
+    const top = all.filter((a) => pinned.has(a.block)), agents = all.filter((a) => !pinned.has(a.block));
+    const rest = unpinnedGroups(agents);
+    return top.length ? [{ label: "PINNED", list: top }, ...rest] : rest;
+  }
+  function unpinnedGroups(agents) {
     const newest = (a, b) => b.since - a.since;
     if (sort() === "grouped") {
       const by = new Map();
@@ -77,6 +97,7 @@ export function runSidebar() {
     const g = game();
     const agents = snap.agents;
     const now = Date.now();
+    animating = false;
 
     // --- Brand plate: lens, name, status lights, the three bars.
     const anyBlocked = agents.some((a) => a.state === "blocked"), anyWorking = agents.some((a) => a.state === "working");
@@ -140,7 +161,7 @@ export function runSidebar() {
       s.fill(0, ry, W, 1, bg, ink);
       if (active) s.put(0, ry, "▌", { fg: C.cyan });
       s.put(2, ry, "■", { fg: SQUARES[line.i % SQUARES.length] });
-      if (line.a) s.image(`t:${line.tab.id}`, sprite(line.a.partner), 4, ry, 2, 1);
+      if (line.a) s.image(`t:${line.tab.id}`, artOf(line.a.partner), 4, ry, 2, 1);
       const state = line.a?.state;
       const mark = state === "blocked" ? "!" : state === "done" ? "*" : state === "working" ? SPIN[spin % 4] : "";
       s.pixel(`tab:${line.tab.id}`, line.a ? 7 : 4, ry, clip(line.name + (line.more > 0 ? ` +${line.more}` : ""), W - (line.a ? 7 : 4) - 3), active ? "ink" : "lcd");
@@ -167,9 +188,10 @@ export function runSidebar() {
     s.hit(1, y, W - 2, 1, () => dialog("collection"));
     y += 2;
 
-    // The grid: square LCD tiles, one per agent, under their group labels.
+    // The grid: LCD tiles, one per agent, under their group labels: the sprite over a nameplate
+    // with the project's name, as pokemon-herdr's tiles are.
     const top = y, bottom = H - footRows - detailRows;
-    const tw = 6, th = 3, gapX = 1, gapY = 1;
+    const tw = 8, sh = 4, th = sh + 1, gapX = 1, gapY = 1;
     perRow = Math.max(1, Math.floor((W - 1) / (tw + gapX)));
     const layout = [];
     let vy = 0;
@@ -218,18 +240,32 @@ export function runSidebar() {
       const a = it.a, on = a === selected;
       const fainted = !!g.fainted[savedKey(a.project)];
       const mark = a.state === "working" ? SPIN[spin % 4] : fainted ? "x" : a.state === "blocked" ? (s.phase ? "!" : " ") : MARK[a.state];
-      // The selected tile is brighter with a dark frame line under it; a blocked one glows amber.
+      // The selected tile is brighter with a dark nameplate; a blocked one glows amber. A working
+      // agent's Pokemon plays its animation (frameOf); without frames it bobs.
       const bg = on ? C.cream : a.state === "blocked" ? C.amber : C.lcd;
-      s.fill(it.x, ry, tw, th, bg, C.ink);
-      s.image(`a:${a.block}`, sprite(a.partner), it.x, ry, tw, th, { dy: a.state === "working" && s.phase ? 4 : 0 });
+      s.fill(it.x, ry, tw, sh, bg, C.ink);
+      const frame = a.state === "working" && !g.shiny.includes(a.partner) ? frameOf(a.partner, now) : null;
+      if (frame) {
+        animating = true;
+        s.image(`a:${a.block}`, frame, it.x, ry, tw, sh, { crop: false });
+      } else s.image(`a:${a.block}`, artOf(a.partner), it.x, ry, tw, sh, { dy: a.state === "working" && s.phase ? 4 : 0 });
       if (mark && mark !== " ") s.put(it.x + tw - 1, ry, mark, { fg: a.state === "blocked" ? C.flame : C.green, bold: true });
-      if (a.subs.length) s.put(it.x, ry, `+${a.subs.length}`, { fg: C.band });
-      if (on) s.put(it.x, ry + th, "▀".repeat(tw), { fg: C.green });
+      // Its sub-agents: a count chip that opens the party, and the busy ones as small portraits in
+      // the corner, most urgent first, as pokemon-herdr stacks them on its tiles.
+      if (a.subs.length) {
+        s.put(it.x, ry, `+${a.subs.length}`, { fg: C.cream, bg: C.green, bold: true });
+        const busy = a.subs.filter((k) => k.state === "working" || k.state === "blocked").sort((p, q) => URGENCY[p.state] - URGENCY[q.state]).slice(0, Math.floor(tw / 2) - 1);
+        busy.forEach((k, j) => s.image(`sub:${a.block}:${k.id}`, sprite(subSpecies(k)), it.x + tw - 2 * (j + 1), ry + sh - 1, 2, 1));
+      }
+      const plate = on ? C.green : a.state === "blocked" ? C.flame : C.lcdDim;
+      s.fill(it.x, ry + sh, tw, 1, plate, C.ink);
+      s.put(it.x, ry + sh, clip(projectLabel(a.project), tw), { fg: on || a.state === "blocked" ? C.cream : C.ink, bg: plate, bold: true });
       s.hit(it.x, ry, tw, th, (ev) => {
         sel = order.indexOf(a);
         if (ev.button === 2) dialog("collection", ["--pick", a.project]);
         else focusAgent(a);
       });
+      if (a.subs.length) s.hit(it.x, ry, len(`+${a.subs.length}`), 1, () => { sel = order.indexOf(a); dialog("party", [a.block]); });
     }
     if (vy > room && room > 0) s.put(W - 1, top + Math.round((scroll / Math.max(1, vy - room)) * (room - 1)), "┃", { fg: C.pink });
 
@@ -312,7 +348,7 @@ export function runSidebar() {
     s.hit(W - 7, fy, 6, 1, () => { help = !help; });
 
     if (help) {
-      const text = ["h j k l   move between agents", "enter     go to the agent's tab", "p         choose its mascot", "s         priority / by session", "d         Kanto Dex", "t         trainer card, party", "e         tall grass (wild Pokemon)", "q         close the sidebar"];
+      const text = ["h j k l   move between agents", "enter     go to the agent's tab", "p         choose its mascot", "a         its sub-agents (party)", "f         pin it to the top", "s         priority / by session", "d         Kanto Dex", "t         trainer card, party", "L         trainer's log", "e         tall grass (wild Pokemon)", "q         close the sidebar"];
       const hy = Math.max(3, H - 3 - text.length);
       s.fill(0, hy, W, text.length, C.ink, C.soft);
       text.forEach((line, i) => s.put(1, hy + i, clip(line, W - 2), { fg: C.soft }));
@@ -335,6 +371,9 @@ export function runSidebar() {
       case "p": order[sel] ? dialog("collection", ["--pick", order[sel].project]) : say("No agent selected"); break;
       case "d": dialog("collection"); break;
       case "t": dialog("trainer"); break;
+      case "L": dialog("recap"); break;
+      case "f": togglePin(order[sel]); break;
+      case "a": order[sel]?.subs.length ? dialog("party", [order[sel].block]) : say("No sub-agents"); break;
       case "e": wildNow(game()).length ? dialog("encounter") : say("The tall grass is empty"); break;
       case "s": toggleSort(); break;
       case "?": help = !help; break;
@@ -343,12 +382,19 @@ export function runSidebar() {
   }
   // Keep to the configured width in columns: measured here, because only a pane that is on
   // screen knows its real size. Checked a moment after each resize, and now and then.
+  setInterval(() => { if (animating) app.draw(); }, FRAME_MS);
   let ticks = 0, lastCols = 0, fitAt = 0;
   const app = runApp({
     render, onEvent, tick: 500,
     onTick: (s) => {
       spin++;
       if (++ticks % 20 === 0) ensureDaemon();
+      // The trainer's log, once on the first look of a new day (a moment after the sidebar starts,
+      // then each minute), when the save has a work day not shown yet.
+      if (ticks === 4 || ticks % 120 === 0) {
+        const day = remoteState() ? dueRecap(game()) : null;
+        if (day) dialog("recap", [day]);
+      }
       if (s.cols !== lastCols) {
         lastCols = s.cols;
         fitAt = ticks + 1;

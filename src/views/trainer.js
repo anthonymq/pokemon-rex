@@ -5,7 +5,7 @@
 // instead of light slabs, amber for what's best (the lead, Gold quests, shinies).
 import { remoteState } from "herdr";
 import { game, partyOf, progress, nameOf, options, BADGES, MEDALS, GYMS, ITEMS, GIFTS, DAYCARE, TUTORIAL, TIERS, STREAK_NEED } from "../game.js";
-import { caught, sprite, badgeArt, questsNow, streakNow, weekNow, gymNow } from "../core.js";
+import { caught, sprite, artOf, badgeArt, questsNow, streakNow, weekNow, gymNow } from "../core.js";
 import { call, shareOnX, shareMessage } from "../client.js";
 import { C, runApp, clip, len } from "../term.js";
 import { plate } from "./chrome.js";
@@ -41,7 +41,7 @@ export function runTrainer() {
 
     // Who you are: the lead, the trainer level and its XP, and the totals.
     s.fill(X - 1, y, IW + 2, 4, C.band, C.cream);
-    if (party[0]) s.image("lead", sprite(party[0].id), X, y, 8, 4);
+    if (party[0]) s.image("lead", artOf(party[0].id), X, y, 8, 4);
     const lx = X + 10;
     s.pixel("tr", lx, y, `TRAINER LV ${tr}`, "cream");
     const barW = Math.min(26, Math.max(10, Math.floor(IW / 3) - 2));
@@ -142,7 +142,7 @@ export function runTrainer() {
         });
         else gv.fame.party.forEach((m, i) => {
           if (i * 7 + 6 > c.w) return;
-          s.image(`fame:${i}:${m.id}`, sprite(m.id), c.x + i * 7, cy + 2, 6, 3);
+          s.image(`fame:${i}:${m.id}`, artOf(m.id), c.x + i * 7, cy + 2, 6, 3);
         });
         cy += gymRows + 2;
       }
@@ -199,7 +199,7 @@ export function runTrainer() {
         if (!fits(ry, 2)) return;
         const { into: lvInto } = progress(p.xp);
         s.fill(x, ry, colW - 1, 2, i === 0 ? C.band : C.green, C.cream);
-        s.image(`x:${i}:${p.id}`, sprite(p.id), x + 1, ry, 4, 2);
+        s.image(`x:${i}:${p.id}`, artOf(p.id), x + 1, ry, 4, 2);
         s.pixel(`pn:${i}`, x + 6, ry, clip(nameOf(p.id).toUpperCase(), 13), "cream");
         if (g.shiny.includes(p.id)) s.put(x + 19, ry, "✦", { fg: C.gold });
         const lv = `LV ${p.level}`;
@@ -239,7 +239,7 @@ export function runTrainer() {
         if (!g.recent.length) s.put(c.x, cy + 2, clip("None yet. Wild Pokemon wait in the tall grass after finished tasks.", c.w), { fg: C.mute });
         g.recent.slice(0, Math.floor(c.w / 7)).forEach((r, i) => {
           const x = c.x + i * 7;
-          s.image(`r:${i}:${r.id}`, sprite(r.id), x, cy + 1, 6, 3);
+          s.image(`r:${i}:${r.id}`, artOf(r.id), x, cy + 1, 6, 3);
           if (g.shiny.includes(r.id)) s.put(x + 2, cy + 4, "✦✦", { fg: C.gold });
         });
         cy += 5;

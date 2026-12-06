@@ -2,7 +2,7 @@
 // waiting gift and the party editor. Each is { render(s), onEvent(ev) }; `done(next)` hands the
 // pane back to the card, or to the screen named `next`.
 import { game, partyOf, progress, nameOf, trainerLevel, itemsFor, ITEMS, STARTERS, GIFTS, PARTY_MAX, DAYCARE } from "../game.js";
-import { caught, sprite } from "../core.js";
+import { caught, sprite, artOf } from "../core.js";
 import { call } from "../client.js";
 import { C, clip, len, wrap } from "../term.js";
 import { plate, section } from "./chrome.js";
@@ -181,7 +181,7 @@ export function makeScreen(name, { quit, done }) {
         const x = 2 + i * sw, p = party[i];
         s.fill(x, y, sw - 1, 6, p ? (i === 0 ? C.cream : C.lcd) : C.band, C.ink);
         if (!p) continue;
-        s.image(`pt:${i}:${p.id}`, sprite(p.id), x + Math.floor((sw - 7) / 2), y, 6, 3);
+        s.image(`pt:${i}:${p.id}`, artOf(p.id), x + Math.floor((sw - 7) / 2), y, 6, 3);
         s.pixel(`ptk:${i}`, x, y, i === 0 ? "★" : String(i + 1), i === 0 ? "flame" : "band");
         s.put(x + 1, y + 3, clip(nameOf(p.id), sw - 3), { fg: C.ink, bold: p.id === sel });
         const lv = `Lv${p.level}`;
@@ -207,7 +207,7 @@ export function makeScreen(name, { quit, done }) {
         const x = 2 + (i % per) * cw, cy = top + Math.floor(i / per) * ch, on = id === sel;
         const at = g.party.indexOf(id);
         s.fill(x, cy, cw - 1, ch - 1, on ? C.cream : C.lcd, C.ink);
-        s.image(`d:${id}`, sprite(id), x + 1, cy, 6, 3);
+        s.image(`d:${id}`, artOf(id), x + 1, cy, 6, 3);
         if (at >= 0) s.put(x + cw - 2, cy, at === 0 ? "★" : "●", { fg: at === 0 ? C.flame : C.green, bold: true });
         s.put(x, cy + ch - 1, clip(`Lv${progress(g.pokemon[id]).level}`, cw - 1), { fg: on ? C.cream : C.soft, bold: on });
         s.hit(x, cy, cw - 1, ch - 1, () => (sel === id ? makeLead() : void (sel = id)));

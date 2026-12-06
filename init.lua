@@ -51,6 +51,11 @@ rex.action{
   run = function(ctx) pokedex(ctx, "open", "trainer") end,
 }
 rex.action{
+  name = "pokedex_recap", title = "Pokedex: Trainer's Log", category = "Pokedex",
+  keywords = "pokemon recap yesterday summary daily log",
+  run = function(ctx) pokedex(ctx, "open", "recap") end,
+}
+rex.action{
   name = "pokedex_encounter", title = "Pokedex: Wild Encounter", category = "Pokedex",
   keywords = "pokemon wild catch ball",
   run = function(ctx) pokedex(ctx, "open", "encounter") end,
@@ -98,6 +103,7 @@ rex.bind("ctrl+a>g", "pokedex_jump")
 rex.bind("ctrl+a>d", "pokedex_collection")
 rex.bind("ctrl+a>t", "pokedex_trainer")
 rex.bind("ctrl+a>e", "pokedex_encounter")
+rex.bind("ctrl+a>l", "pokedex_recap")
 
 -- XP counts while the daemon runs, so start it with the server. A second copy exits at once.
 rex.exec.start({ bun, cli, "daemon" }, { detach = true, stdout = false, stderr = false })

@@ -4,6 +4,7 @@ import path from "node:path";
 import { ROOT, STATE_DIR, readJson, settings, shared, remoteState } from "./herdr.js";
 import { PARTNERS, CAUGHT, ENCOUNTER_MS, RULES_VERSION, projectLabel, savedKey, quests, liveStreak, liveWeek, gymView, shouldAlert, defaultPartner as basePartner } from "./game.js";
 import { BUN, CLI, LABELS, view, findWindow, windowBlocks, labelOf, openFloat, api } from "./rex.js";
+import { FRAMES } from "./anim.js";
 
 export const AGENTS_FILE = path.join(STATE_DIR, "agents.json");
 export const PID_FILE = path.join(STATE_DIR, "daemon.pid");
@@ -12,6 +13,33 @@ export const GOTO_FILE = path.join(STATE_DIR, "goto.json");
 export const NOTE_MS = 7000;
 
 export const sprite = (id) => path.join(ROOT, "assets", "pokemon", `${id}.png`);
+// The animation frame a Pokemon is on now (assets/pokemon/anim, see anim.js), or null when it has
+// none. Every copy of a species is on the same frame: the clock picks it.
+export function frameOf(id, now = Date.now()) {
+  const f = FRAMES[id];
+  return f ? path.join(ROOT, "assets", "pokemon", "anim", String(id), `${Math.floor(now / f[1]) % f[0]}.png`) : null;
+}
+export const FRAME_MS = 140;
+
+// A sub-agent's Pokemon. Rex's sub-agents are records an agent reports beside its own (OSC 7501
+// ids), with a title but no role, so the title's first matching word picks the species as
+// pokemon-herdr picks a herdr-neon-ulw lane's (narrow jobs first); any other gets a base form from its id.
+const ROLE_SPECIES = [
+  [["secur", "risk"], 24], [["test", "qa", "verif"], 81], [["merg", "integr"], 143],
+  [["review"], 64], [["recon", "scout", "explor", "search", "research"], 41], [["impl", "build", "fix", "write"], 68],
+];
+const BASE_FORMS = [1, 4, 7, 10, 16, 19, 21, 23, 27, 29, 32, 35, 37, 39, 41, 43, 46, 48, 50, 52, 54, 56, 58, 60, 63, 66, 69, 72, 74, 77, 79, 81, 84, 86, 88, 90, 92, 95, 96, 98, 100, 102, 104, 109, 111, 116, 118, 120, 129, 133, 138, 140, 147];
+export function subSpecies(sub) {
+  const words = String(sub.title ?? "").toLowerCase().split(/[^a-z0-9]+/);
+  const role = ROLE_SPECIES.find(([starts]) => words.some((w) => starts.some((s) => w.startsWith(s))));
+  if (role) return role[1];
+  let hash = 2166136261;
+  for (const c of String(sub.id ?? sub.title ?? "?")) hash = Math.imul(hash ^ c.codePointAt(0), 16777619);
+  return BASE_FORMS[(hash >>> 0) % BASE_FORMS.length];
+}
+// A Pokemon the player owns (a mascot, the party, a catch): its shiny art when it is a shiny one.
+// Wild Pokemon and choices (starters, gifts) keep sprite(): only an owned Pokemon can be shiny.
+export const artOf = (id) => ((shared("pokedex.game")?.shiny ?? []).includes(id) ? path.join(ROOT, "assets", "pokemon", "shiny", `${id}.png`) : sprite(id));
 export const badgeArt = (id) => path.join(ROOT, "assets", "badges", `${id}.png`);
 
 // A project's mascot (PARTNERS, drawn on its cards): the saved one, else the default
@@ -82,7 +110,9 @@ export function daemonPid() {
   }
 }
 export function ensureDaemon() {
-  if (daemonPid()) return;
+  // A dumped frame (POKEDEX_DUMP, for tools/preview.py) draws from the files as they are: a daemon
+  // started from it would follow the real Rex sessions into that state folder.
+  if (process.env.POKEDEX_DUMP || daemonPid()) return;
   const log = fs.openSync(LOG_FILE, "a");
   Bun.spawn([BUN, CLI, "daemon"], { stdout: log, stderr: log, stdin: "ignore", cwd: ROOT, env: { ...process.env, REX_SESSION: "", REX_BLOCK: "" } }).unref();
 }

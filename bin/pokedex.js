@@ -32,8 +32,8 @@ const dexId = (text) => {
 };
 
 // The game is the Pokedex server's: views follow it live, one-shot commands read it once.
-const VIEWS = ["sidebar", "collection", "trainer", "encounter", "toast"];
-const READS = ["open", "status", "catch", "release", "import-herdr", "set"];
+const VIEWS = ["sidebar", "collection", "trainer", "encounter", "toast", "recap", "party"];
+const READS = ["open", "status", "catch", "release", "spawn", "import-herdr", "set"];
 const optionsLine = (o = options()) => `alert ${o.alert} · hard mode ${o.hardMode ? "on" : "off"}`;
 if (VIEWS.includes(cmd)) {
   ensureDaemon();
@@ -57,6 +57,8 @@ switch (cmd) {
   case "trainer": (await import("../src/views/trainer.js")).runTrainer(); break;
   case "encounter": (await import("../src/views/encounter.js")).runEncounter(); break;
   case "toast": (await import("../src/views/toast.js")).runToast(); break;
+  case "recap": (await import("../src/views/recap.js")).runRecap(args); break;
+  case "party": (await import("../src/views/subparty.js")).runParty(args); break;
   case "daemon": await (await import("../src/daemon.js")).runDaemon(); break;
 
   // Opening things from a key binding or a shell.
@@ -68,7 +70,7 @@ switch (cmd) {
   }
   case "open": {
     const name = args[0];
-    if (!["collection", "trainer", "encounter"].includes(name)) need({ ok: false, error: "open what? collection, trainer or encounter" });
+    if (!["collection", "trainer", "encounter", "recap", "party"].includes(name)) need({ ok: false, error: "open what? collection, trainer, encounter, recap or party" });
     if (!session()) need({ ok: false, error: "run this inside Rex, or pass --session" });
     ensureDaemon();
     if (name === "encounter" && !wildNow(game()).length) {
@@ -76,7 +78,9 @@ switch (cmd) {
       break;
     }
     const pick = flag("pick");
-    need(openDialog(session(), target(), name, pick ? ["--pick", pick] : []));
+    // recap takes a day (YYYY-MM-DD, else the last work day); party takes the agent's block.
+    const extra = name === "recap" || name === "party" ? args.slice(1).filter((a) => !a.startsWith("--")) : [];
+    need(openDialog(session(), target(), name, pick ? ["--pick", pick] : extra));
     break;
   }
 
@@ -116,6 +120,17 @@ switch (cmd) {
     const id = dexId(args[0]);
     await ask("catch", id);
     console.log(`caught ${nameOf(id)}: ${JSON.stringify(caught())}`);
+    break;
+  }
+  // Debug only, like catch: a wild Pokemon (any non-legendary without a number) at the front of the
+  // tall grass, then the encounter opens when run inside Rex.
+  case "spawn": {
+    const LEGENDARY = [144, 145, 146, 150, 151];
+    let id = args[0] ? dexId(args[0]) : 0;
+    while (!id || (!args[0] && LEGENDARY.includes(id))) id = 1 + Math.floor(Math.random() * 151);
+    await ask("spawnWild", id);
+    console.log(`a wild ${nameOf(id)} is in the tall grass`);
+    if (session()) need(openDialog(session(), target(), "encounter", []));
     break;
   }
   case "release": {
@@ -172,14 +187,17 @@ switch (cmd) {
   pokedex open collection    KANTO DEX (add --pick <project> to choose its mascot)
   pokedex open trainer       trainer card: party, starter, gifts
   pokedex open encounter     the tall grass: wild Pokemon waiting for you
+  pokedex open recap [day]   trainer's log: the last work day (or YYYY-MM-DD)
+  pokedex open party <block> an agent's sub-agents
   pokedex status             daemon, trainer, options and agents, as text
   pokedex set alert off|on|smart   pop a toast for a new wild Pokemon: never, always,
                              or only while no agent is working (smart, the default)
   pokedex set hard-mode on|off     an agent left waiting on you too long costs its next task's XP
   pokedex catch <n> | release <n>  debug only: needs a server started with POKEDEX_DEBUG=1
+  pokedex spawn [n]          debug only: a wild Pokemon (n, else any) in the tall grass
   pokedex share              post progress on X (card image on the clipboard)
   pokedex import-herdr [shared.json] [--force]
   pokedex stop | log         the background daemon
 
-Views (run by Rex panes): sidebar, collection, trainer, encounter, toast, daemon.`);
+Views (run by Rex panes): sidebar, collection, trainer, encounter, toast, recap, party, daemon.`);
 }
