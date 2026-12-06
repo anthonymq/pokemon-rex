@@ -5,7 +5,7 @@
 // the balls to throw. The tall grass waits below the screen, in the red housing.
 import { game, nameOf, throwRate, partyOf, progress, ITEMS, ENCOUNTER_MS, WILD_MAX } from "../game.js";
 import { call } from "../client.js";
-import { sprite, wildNow } from "../core.js";
+import { sprite, artOf, wildNow } from "../core.js";
 import { C, art, runApp, clip, len, wrap } from "../term.js";
 
 const BALLS = [["poke", "Poke Ball"], ["great", "Great Ball"], ["ultra", "Ultra Ball"]];
@@ -160,7 +160,7 @@ export function runEncounter() {
       const lh = wh - 1, lw = lh * 2, ly = by - 2 - lh;
       if (lead) {
         turf(s, 3, ly + lh - 1, lw + 2 * PAD);
-        s.image("lead", sprite(lead.id), 3 + PAD, ly, lw, lh, { ...STAGE, dy: !result && !s.phase ? 3 : 0 });
+        s.image("lead", artOf(lead.id), 3 + PAD, ly, lw, lh, { ...STAGE, dy: !result && !s.phase ? 3 : 0 });
       }
       // The lead's plate: its name and level over the XP bar. Before the starter, the trainer.
       const lpw = Math.min(32, W - lw - 16), lpx = W - 3 - lpw, rows = lead ? 2 : 1, y = by - 2 - rows;
