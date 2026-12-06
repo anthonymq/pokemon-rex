@@ -61,7 +61,9 @@ Stone and trade evolutions need the item: Fire, Water, Thunder, Leaf and Moon St
 - **The tall grass** holds up to 5 wild Pokemon. Each waits 24 hours, then leaves. Nothing opens on its own: the sidebar shows `Tall grass 2/5`; open it with `e`, a click or `ctrl+a e` and pick which one to throw at.
 - **The battle** is a painted Gen 1 stage: a backdrop, turf pads and name boxes as PNG art, with the CATCH odds and your lead's XP drawn live on top. A throw plays out before the result: the ball arcs over, the Pokemon goes inside, the ball wobbles 1 to 3 times, then Gotcha! with stars, a breakout, or the Pokemon runs off.
 
-  ![A Poke Ball arcs over, pulls Eevee in, wobbles and clicks: Gotcha!](docs/throw.gif)
+  [![Three fights: Pikachu breaks free, the second ball catches it, then Snorlax runs off](docs/fights.gif)](docs/fights.mp4)
+
+  Three fights in 20 seconds: a breakout, a catch and a flee. Click for the full-size video (`docs/fights.mp4`).
 - A toast for a new one depends on `pokedex set alert`: `smart` (the default) only while no agent is working, `on` always, `off` never.
 
 ### Hard mode
