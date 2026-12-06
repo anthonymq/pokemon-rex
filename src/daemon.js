@@ -4,10 +4,10 @@
 import fs from "node:fs";
 import path from "node:path";
 import { writeJson, readJson, shared, settings, STATE_DIR } from "./herdr.js";
-import { nameOf, projectLabel, PARTNERS } from "./game.js";
+import { nameOf, projectLabel, game, levelOf, PARTNERS } from "./game.js";
 import { AGENTS_FILE, PID_FILE, daemonPid, partnerOf, hasPartner, showNote } from "./core.js";
 import { connect, sendFrom, flushOutbox, playNoteSound } from "./client.js";
-import { REX, TERMINAL, rex, api, ensureSidebar, fitSidebar, sidebarPrefs, blockCall, sessions as listSessions, view, windowBlocks, labelOf } from "./rex.js";
+import { REX, TERMINAL, LABELS, rex, api, ensureSidebar, fitSidebar, sidebarPrefs, blockCall, sessions as listSessions, view, windowBlocks, labelOf } from "./rex.js";
 
 const blocks = new Map(); // block id -> { session, records: Map<id, record>, cwd, project, since: {s, at}, subPrev, turn: {at, head} }
 const sessionLabels = new Map();
@@ -19,6 +19,16 @@ const focusOf = new Map(); // session -> the focused block of its active tab
 const HELD_FILE = path.join(STATE_DIR, "held.json");
 const held = new Map(Object.entries(readJson(HELD_FILE, {}))); // block id -> { away }
 const log = (...a) => console.log(new Date().toISOString(), ...a);
+
+// The Pokedex's own panes are terminals too, and the sidebar reports its news as a program status
+// (app=pokedex) for Rex to show. None of them is ever an agent: no XP, no mascot, no tile, no name.
+// A pane is ours by its label, or by any report of it naming the app. agents.json carries the app
+// as `own`, and a sidebar reports under that name: only once the running daemon leaves it out.
+const APP = "pokedex";
+const PANES = new Set(Object.values(LABELS));
+const ownPane = (block, b) => PANES.has(blockInfo.get(block)?.label) || [...b.records.values()].some((r) => r.app === APP || r.effective_app === APP);
+// The terminals that report and aren't ours: the agents.
+const agentBlocks = () => [...blocks].filter(([block, b]) => b.records.size && !ownPane(block, b));
 
 // A project is the git repo an agent works in, else its folder, else its session.
 function projectFor(cwd, session) {
@@ -106,6 +116,9 @@ function agentState(b) {
 
 function track(block, b) {
   if (!b.records.size) return;
+  // A new pane can report before the debounced session-view event supplies its label.
+  if (!blockInfo.has(block)) refreshSession(b.session);
+  if (ownPane(block, b)) return;
   const now = Date.now();
   if (!b.project) refreshCwd(b, block);
   const project = b.project ?? projectFor(null, b.session);
@@ -173,9 +186,9 @@ function publish() {
   dirty = false;
   const agents = [];
   const before = JSON.stringify([...held]);
-  for (const block of held.keys()) if (!blocks.get(block)?.records.size) held.delete(block);
-  for (const [block, b] of blocks) {
-    if (!b.records.size) continue;
+  const live = new Map(agentBlocks());
+  for (const block of held.keys()) if (!live.has(block)) held.delete(block);
+  for (const [block, b] of live) {
     const state = holdDone(block, b);
     const root = b.records.get("");
     const project = b.project ?? projectFor(null, b.session);
@@ -189,54 +202,71 @@ function publish() {
     });
   }
   writeJson(AGENTS_FILE, {
-    at: Date.now(), pid: process.pid, agents,
+    at: Date.now(), pid: process.pid, own: APP, agents,
     sessions: [...sessionLabels].map(([id, label]) => ({ id, label })),
     windows: [...windowLabels].map(([id, w]) => ({ id, session: w.session, label: w.label })),
   });
   if (JSON.stringify([...held]) !== before) writeJson(HELD_FILE, Object.fromEntries(held));
   try { syncLabels(agents); } catch (error) { log(`labels failed: ${error}`); }
 }
-// --- Tab names. Rex's own sidebar can't be extended, but it shows each tab's label, so with
-// { "labels": { "enabled": true } } in config.json a tab holding an agent is named after its
-// mascot: "Meowth · rex". Only tabs still carrying Rex's default name ("Window 1a2b3c4d")
-// or a name we gave are touched; a tab you named yourself is left alone, and a tab whose
-// agents are gone gets its default name back.
-const LABELS_FILE = path.join(STATE_DIR, "labels.json");
+// --- Tab and pane names. Rex's own sidebar can't be extended, but it shows each tab's label, and
+// every pane carries one. With { "labels": { "enabled": true } } in config.json a tab holding an
+// agent is named after its mascot, "Meowth · rex", and the agent's pane after the mascot and its
+// level, "Meowth Lv12 · rex". Only a name Rex gave or one we gave is replaced: a tab or pane you
+// named yourself is left alone, and one whose agents are gone gets back the name it had.
 const windowLabels = new Map(); // window id -> { session, label }
-const ours = new Map(Object.entries(readJson(LABELS_FILE, {}))); // window id -> { session, label } we set
-const DEFAULT_LABEL = /^Window [0-9a-f]{8}$/;
+const named = (file) => new Map(Object.entries(readJson(path.join(STATE_DIR, file), {}))); // id -> { session, label, was } we set
+// `made` is the name Rex makes from an id (an empty label gives it back); a new pane starts with
+// its flavor's name instead (`starts`), which only comes back by setting it again.
+const TABS = {
+  file: "labels.json", ours: named("labels.json"), method: "session.set_window_label", id: "window_id", made: /^Window [0-9a-f]{8}$/,
+  now: (id) => windowLabels.get(id)?.label, keep: (id, session, label) => windowLabels.set(id, { session, label }),
+};
+const PANE_NAMES = {
+  file: "pane-labels.json", ours: named("pane-labels.json"), method: "session.set_block_label", id: "block_id", made: /^Block [0-9a-f]{8}$/, starts: "shell",
+  now: (id) => blockInfo.get(id)?.label, keep: (id, _session, label) => { blockInfo.get(id).label = label; },
+};
 function syncLabels(agents) {
-  const enabled = settings().labels?.enabled === true;
-  const want = new Map();
-  if (enabled) {
+  const tabs = new Map(), panes = new Map();
+  if (settings().labels?.enabled === true) {
+    const pokemon = game().pokemon;
     const byWindow = new Map();
-    for (const a of agents) if (a.window) byWindow.set(a.window, [...(byWindow.get(a.window) ?? []), a]);
+    for (const a of agents) {
+      if (a.window) byWindow.set(a.window, [...(byWindow.get(a.window) ?? []), a]);
+      const level = levelOf(pokemon[a.partner]);
+      panes.set(a.block, { session: a.session, label: `${nameOf(a.partner)} Lv${level} · ${projectLabel(a.project)}`.slice(0, 120) });
+    }
     for (const [win, list] of byWindow) {
       // One name per tab: its most urgent agent's project.
       const a = list.sort((x, y) => URGENCY[x.state] - URGENCY[y.state] || y.since - x.since)[0];
       const more = new Set(list.map((x) => x.project)).size - 1;
-      want.set(win, { session: a.session, label: `${nameOf(a.partner)} · ${projectLabel(a.project)}${more > 0 ? ` +${more}` : ""}`.slice(0, 120) });
+      tabs.set(win, { session: a.session, label: `${nameOf(a.partner)} · ${projectLabel(a.project)}${more > 0 ? ` +${more}` : ""}`.slice(0, 120) });
     }
   }
+  rename(TABS, tabs);
+  rename(PANE_NAMES, panes);
+}
+// Gives the names in `want` (id -> { session, label }) and takes back those no longer wanted.
+function rename(kind, want) {
   let changed = false;
-  for (const [win, w] of want) {
-    const now = windowLabels.get(win)?.label;
+  for (const [id, w] of want) {
+    const now = kind.now(id);
     if (now === undefined || now === w.label) continue;
-    if (!DEFAULT_LABEL.test(now) && ours.get(win)?.label !== now) continue; // named by the person
-    if (!api(w.session, "session.set_window_label", { window_id: win, label: w.label }).ok) continue;
-    windowLabels.set(win, { session: w.session, label: w.label });
-    ours.set(win, w);
+    const mine = kind.ours.get(id)?.label === now ? kind.ours.get(id) : null;
+    if (!mine && !kind.made.test(now) && now !== kind.starts) continue; // named by the person
+    if (!api(w.session, kind.method, { [kind.id]: id, label: w.label }).ok) continue;
+    kind.keep(id, w.session, w.label);
+    kind.ours.set(id, { ...w, was: mine ? mine.was : now });
     changed = true;
   }
-  for (const [win, o] of ours) {
-    if (want.has(win)) continue;
-    const now = windowLabels.get(win)?.label;
-    // Still our name: give the default back. Renamed since, or closed: just forget it.
-    if (now !== undefined && now === o.label) api(o.session, "session.set_window_label", { window_id: win, label: "" });
-    ours.delete(win);
+  for (const [id, o] of kind.ours) {
+    if (want.has(id)) continue;
+    // Still our name: give back the one it had. Renamed since, or closed: just forget it.
+    if (kind.now(id) === o.label && !api(o.session, kind.method, { [kind.id]: id, label: o.was && o.was === kind.starts ? o.was : "" }).ok) continue;
+    kind.ours.delete(id);
     changed = true;
   }
-  if (changed) writeJson(LABELS_FILE, Object.fromEntries(ours));
+  if (changed) writeJson(path.join(STATE_DIR, kind.file), Object.fromEntries(kind.ours));
 }
 
 const touch = () => {
@@ -340,6 +370,11 @@ function onEvent(ev) {
     case "window_label_changed":
       windowLabels.set(p.window_id, { session, label: p.label ?? "" });
       return;
+    case "block_label_changed": {
+      const info = blockInfo.get(p.block_id);
+      if (info) info.label = p.label ?? "";
+      return touch();
+    }
     case "session_label_changed":
       sessionLabels.set(session, p.label ?? "");
       return touch();
@@ -409,15 +444,21 @@ export async function runDaemon() {
   // The game comes from the Pokedex server (started if it isn't running). News that Rex caused
   // is shown here, as a toast in the session it came from, once.
   let shown = Date.now();
+  // What the tab and pane names are made from: when a level or a mascot changes they follow at
+  // once, not at the next turn. The first state is only the baseline (the scan below publishes).
+  let namesFrom = null;
   const onState = (state) => {
     for (const n of state.notes ?? []) {
       if (n.origin !== "rex" || n.at <= shown) continue;
       shown = n.at;
       try { playNoteSound(n); } catch (error) { log(`jingle failed: ${error}`); }
       // Agents working right now, live (agents.json lags a moment): the "smart" alert waits on them.
-      const busy = [...blocks.values()].filter((b) => b.records.size && norm(agentState(b)) === "working").length;
+      const busy = agentBlocks().filter(([, b]) => norm(agentState(b)) === "working").length;
       try { showNote(n.session, n, busy); } catch (error) { log(`toast failed: ${error}`); }
     }
+    const from = JSON.stringify([game().pokemon, shared(PARTNERS)]);
+    if (namesFrom !== null && from !== namesFrom) touch();
+    namesFrom = from;
   };
   if (!(await connect({ onState }))) log("Pokedex server not reachable yet; still trying");
   // Reports queued while the server was out of reach go out once it's back.
@@ -443,7 +484,7 @@ export async function runDaemon() {
     }
     await proc.exited;
     log("event stream ended; retrying in 5 s");
-    writeJson(AGENTS_FILE, { at: Date.now(), pid: process.pid, agents: [], sessions: [] });
+    writeJson(AGENTS_FILE, { at: Date.now(), pid: process.pid, own: APP, agents: [], sessions: [] });
     await Bun.sleep(5000);
   }
 }

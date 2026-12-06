@@ -4,12 +4,12 @@
 // detail card for the selected agent, and the trainer strip.
 import fs from "node:fs";
 import path from "node:path";
-import { shared, writeJson, readJson, remoteState, ROOT, STATE_DIR } from "herdr";
+import { shared, writeJson, readJson, remoteState, settings, ROOT, STATE_DIR } from "herdr";
 import { call } from "../client.js";
 import { game, partyOf, progress, trainerLevel, projectLabel, savedKey, nameOf, BADGES, WILD_MAX, STREAK_NEED } from "../game.js";
 import { needsExplainer } from "./party.js";
 import { dueRecap } from "./recap.js";
-import { agentsSnapshot, notes, sprite, artOf, frameOf, FRAME_MS, subSpecies, badgeArt, caught, ensureDaemon, openDialog, daemonPid, wildNow, streakNow, weekNow, rulesMismatch, NOTE_MS, GOTO_FILE } from "../core.js";
+import { agentsSnapshot, notes, toastable, sprite, artOf, frameOf, FRAME_MS, subSpecies, badgeArt, caught, ensureDaemon, openDialog, daemonPid, wildNow, streakNow, weekNow, rulesMismatch, NOTE_MS, GOTO_FILE } from "../core.js";
 import { api, rex, view, findWindow, fitColumns, ownSession } from "../rex.js";
 import { C, runApp, clip, len, ago } from "../term.js";
 
@@ -30,6 +30,15 @@ const plain = { crop: false };
 
 export function runSidebar() {
   ensureDaemon();
+  // Only announce news once in this pane. The snapshot handshake keeps a sidebar opened
+  // before the daemon upgrade from becoming an agent in that older daemon.
+  const announced = new Set();
+  let nativeNote = null;
+  const status = (state, text = "") => {
+    const msg = Buffer.from([...text.replace(/[\x00-\x1f\x7f-\x9f]/g, " ")].slice(0, 480).join("")).toString("base64");
+    process.stdout.write(`\x1b]7501;state=${state}:app=pokedex:title=UG9rZWRleA==:msg=${msg}\x1b\\`);
+  };
+  process.on("exit", () => { if (nativeNote) status("idle"); });
   let sel = 0, scroll = 0, listScroll = 0, spin = 0, message = null, order = [], help = false, perRow = 1;
   // Set by each frame when a working agent's animated sprite is on screen: then a faster timer
   // redraws for its next animation frame (FRAME_MS); otherwise only the usual tick does.
@@ -98,6 +107,40 @@ export function runSidebar() {
     const agents = snap.agents;
     const now = Date.now();
     animating = false;
+    if (!process.env.POKEDEX_DUMP) {
+      const news = notes();
+      const key = (n) => JSON.stringify([n.at, n.id, n.title, n.body, n.session]);
+      const live = new Set(news.map(key));
+      for (const id of announced) if (!live.has(id)) announced.delete(id);
+      const enabled = settings().toasts.enabled && snap.own === "pokedex";
+      for (const n of news) {
+        const id = key(n);
+        if (announced.has(id)) continue;
+        announced.add(id);
+        if (!enabled || now < n.at || now - n.at >= NOTE_MS || !toastable(n)) continue;
+        if (n.encounter && !wildNow(g, now).some((e) => e.id === n.id)) continue;
+        status(n.encounter ? "blocked" : "done", [n.title, n.body].filter(Boolean).join(" · "));
+        nativeNote = n;
+      }
+      if (nativeNote && (!enabled || now - nativeNote.at >= NOTE_MS ||
+          (nativeNote.encounter && !wildNow(g, now).some((e) => e.id === nativeNote.id)))) {
+        status("idle");
+        nativeNote = null;
+      }
+    }
+    // Fixed one-cell side caps preserve the moulding at 30 and 40 columns; only the
+    // middle stretches. Screen interiors are transparent so live cell fills stay visible.
+    const housing = (name, row, rows) => {
+      if (rows <= 0) return;
+      const height = name === "top" ? 120 : name === "bottom" ? 80 : 40;
+      for (const [part, x, cols, sx, sw] of [
+        ["l", 0, 1, 0, 20], ["m", 1, W - 2, 20, 560], ["r", W - 1, 1, 580, 20],
+      ]) s.image(`housing:${name}:${row}:${part}`, art(`housing-${name}`), x, row, cols, rows,
+        { rect: { x: sx, y: 0, w: sw, h: height } });
+    };
+    housing("top", 0, 3);
+    housing("body", 3, H - 5);
+    housing("bottom", H - 2, 2);
 
     // --- Brand plate: lens, name, status lights, the three bars.
     const anyBlocked = agents.some((a) => a.state === "blocked"), anyWorking = agents.some((a) => a.state === "working");
@@ -110,7 +153,6 @@ export function runSidebar() {
       s.image("l2", art(anyWorking ? "light-cyan" : "light-off"), W - 5, 0, 2, 1, plain);
       s.image("l3", art("light-lcd"), W - 3, 0, 2, 1, plain);
     }
-    s.put(0, 2, "▁".repeat(W), { fg: C.pink });
     let y = 3;
 
     const header = (title, right, fn, name) => {
@@ -126,6 +168,8 @@ export function runSidebar() {
 
     // --- PROJECTS / SESSIONS: the dark green screen.
     header("PROJECTS / SESSIONS", null, null, "projects");
+    s.fill(1, y, W - 2, 1, C.green, C.lcd);
+    housing("screen-top", y++, 1);
     const lines = [];
     for (const sess of snap.sessions) {
       const tabs = (snap.windows ?? []).filter((w) => w.session === sess.id);
@@ -141,13 +185,13 @@ export function runSidebar() {
     listScroll = Math.max(0, Math.min(listScroll, Math.max(0, lines.length - listRows)));
     listBox = { top: y, bottom: y + listRows };
     s.fill(0, y, W, listRows, C.green, C.lcd);
+    housing("screen-body", y, listRows);
     if (!lines.length) s.put(2, y, clip(daemonPid() ? "No sessions" : "Starting…", W - 3), { fg: C.mute });
     lines.slice(listScroll, listScroll + listRows).forEach((line, k) => {
       const ry = y + k;
       if (line.kind === "band") {
         const label = (line.sess.label || "session").toUpperCase(), count = String(line.count);
         s.fill(0, ry, W, 1, C.band, C.lcd);
-        s.put(0, ry, "▌", { fg: C.cyan });
         s.put(2, ry, "▣", { fg: line.sess.id === SESSION ? C.cyan : C.mute });
         s.pixel(`band:${line.sess.id}`, 4, ry, clip(label, W - 8 - len(count)), "lcd");
         const from = 5 + len(clip(label, W - 8 - len(count)));
@@ -159,7 +203,6 @@ export function runSidebar() {
       const active = line.tab.id === myWindow;
       const bg = active ? C.lcd : C.green, ink = active ? C.ink : C.lcd;
       s.fill(0, ry, W, 1, bg, ink);
-      if (active) s.put(0, ry, "▌", { fg: C.cyan });
       s.put(2, ry, "■", { fg: SQUARES[line.i % SQUARES.length] });
       if (line.a) s.image(`t:${line.tab.id}`, artOf(line.a.partner), 4, ry, 2, 1);
       const state = line.a?.state;
@@ -170,11 +213,17 @@ export function runSidebar() {
     });
     if (lines.length > listRows) s.put(W - 1, y + Math.round((listScroll / (lines.length - listRows)) * (listRows - 1)), "┃", { fg: C.mute });
     y += listRows;
-    s.put(0, y, "▔".repeat(W), { fg: C.redDark });
+    s.fill(1, y, W - 2, 1, C.green, C.lcd);
+    housing("screen-bottom", y, 1);
     y++;
 
     // --- POKEMON / AGENTS.
     header("POKÉMON / AGENTS", sort() === "grouped" ? "≡" : "◷", () => toggleSort(), "agents");
+    const gridEnd = H - footRows - detailRows;
+    s.fill(1, y, W - 2, Math.max(0, gridEnd - y + 1), C.green, C.lcd);
+    housing("screen-top", y, 1);
+    housing("screen-body", y + 1, gridEnd - y - 1);
+    housing("screen-bottom", gridEnd, 1);
     y++;
     const have = caught().length;
     const right = `Caught ${have} / 151 ›`;
@@ -319,7 +368,6 @@ export function runSidebar() {
     }
 
     // --- Footer: the trainer strip on an LCD chip, and a help button.
-    s.put(0, H - 2, "▁".repeat(W), { fg: C.redDark });
     // The server runs other rules than this copy: what's drawn from them may be off until it's synced.
     if (rulesMismatch() !== null) s.put(1, H - 2, clip("rules differ from the server: run scripts/sync-game.sh", W - 2), { fg: C.amber, bg: C.redDark, bold: true });
     const fy = H - 1;
