@@ -110,6 +110,8 @@ require("pokedex")
 
 Then `rex config reload`, and press `ctrl+a o`.
 
+Like it? A star on [anthonymq/pokemon-rex](https://github.com/anthonymq/pokemon-rex) helps the project (`gh api -X PUT /user/starred/anthonymq/pokemon-rex` stars it from the terminal).
+
 Also playing in [pokemon-herdr](https://github.com/anthonymq/pokemon-herdr)? It uses the same server, so both apps share one save, and a project whose repo path is the same in both keeps its mascot. To replace your progress with a copy of an old Herdr `shared.json` instead, run `bun ~/.config/rex/pokedex/bin/pokedex.js import-herdr [file] --force`. The server keeps a backup.
 
 ---
