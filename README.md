@@ -14,14 +14,14 @@ Then a task finishes. XP lands. Charmander hits Lv 16 and evolves on its own. An
 
 | When | What you see |
 | --- | --- |
-| An agent starts in a project | The project gets a mascot Pokemon. |
+| An agent starts in a project | The project gets a mascot from your Pokedex. While you have fewer Pokemon than projects, it's a new helper, caught on the spot. |
 | An agent is working | Its mascot plays its animation, frame by frame, on its tile in the sidebar. |
 | An agent sends out sub-agents | They join its party: busy ones show as small portraits on its tile, `a` lists them all. |
 | A new day starts | The **trainer's log** opens once with your last work day: turns, time, XP, quests, streak, wild Pokemon, your lead's progress and that day's catches. |
 | An agent finishes a task | **10 XP, +5 per minute it ran, up to 50**, to your party's lead. Level-ups, then evolutions at the real Gen 1 levels. |
 | The turn made a commit | **+20 XP.** |
 | An agent is waiting on you | It jumps to the top under **NEEDS YOU**, in amber, blinking `!`. Answer within 2 minutes: +25% XP on that project's next task. |
-| A task finishes (15% of the time) | A wild Pokemon joins the tall grass. Three free Poke Balls, and it waits a day. |
+| A task finishes (15% of the time) | A wild Pokemon fit for your level joins the tall grass. Three free Poke Balls, and it waits a day. |
 | You pass a quest tier | **Bronze, Silver or Gold**, each sized to your own pace. Every tier pays. |
 | You keep a streak going | Shinies start showing up at 7 days, more at 30. Two days off a week never break it. |
 | You come back from a few days off | **Rested XP**: your next XP counts double until the bank runs out. |
@@ -36,6 +36,8 @@ Agents are found by [OSC 7501](https://www.superlogical.com/rex/docs/build/progr
 
 You start by choosing **Bulbasaur, Charmander or Squirtle** on the trainer card (the sidebar says `Choose your starter`). XP earned before that waits for it.
 
+While your Pokedex holds fewer Pokemon than you have projects, an agent starting in a new project brings a **helper**: a base form met at Lv1-3 in Pokemon Red/Blue (Caterpie, Weedle, Pidgey, Rattata, Spearow, Pikachu, a Nidoran, Jigglypuff or Farfetch'd), caught on the spot and made that project's mascot. Up to **5** helpers per save, so a new trainer quickly has a team.
+
 Your **party** holds up to 6 Pokemon from your Pokedex. The first one **leads**: every XP award goes to it, whatever project the agent worked in. The others train at the **Day Care** and get 25% of it. Change the lead and the party on the trainer card (`p`).
 
 - **10 XP** per finished task, **+5 per full minute** it ran, up to **50**
@@ -45,7 +47,7 @@ Your **party** holds up to 6 Pokemon from your Pokedex. The first one **leads**:
 - **Rested XP** for time away: each day off beyond the two a week a streak allows banks one day of your own average XP, up to three days of it, and XP counts double until the bank is spent. A normal weekend banks nothing, so taking the weekend off costs you nothing and a holiday gives you a running start.
 - Level *n* costs `4 × n²` XP: Lv 16 is 1,024 XP, Lv 100 is 40,000
 
-Every project (a git repo, else a folder) has a **mascot**, drawn on its agents' cards and tabs. It's cosmetic: pick any Pokemon you caught with `p` in the sidebar.
+Every project (a git repo, else a folder) has a **mascot**, drawn on its agents' cards and tabs. It's always one of your catches: a new project gets a helper (see above) or one of the Pokemon you've caught, and a mascot you no longer have is swapped for one you do. It's cosmetic: pick another of your catches with `p` in the sidebar.
 
 Pokemon **evolve at their real Gen 1 levels**. Charmander becomes Charmeleon at 16. Dratini makes you wait until 30, then 55. Magikarp is still Magikarp until 20.
 
@@ -56,7 +58,8 @@ Stone and trade evolutions need the item: Fire, Water, Thunder, Leaf and Moon St
 ![The battle stage: a wild Eevee on a painted Gen 1 field, its catch odds, your lead Charmander and the ball menu](docs/wild-encounter.png)
 
 - **3 free Poke Balls** per encounter, then any Poke Balls in your bag. Great Balls (×1.5) and Ultra Balls (×2) come from the bag too.
-- Base odds: **60%** for most, **35%** for final evolutions and for legendaries, which come from milestones (a bird for three weekly quests in a row, Mewtwo for the Champion, Mew after the other 150) and wait until caught. 40% of wild Pokemon are species you don't have yet.
+- **What you meet grows with you.** The level that counts is your party's highest or your trainer level, whichever is higher, and never under **5** (the games' starter level). Base forms turn up from the lowest level they're met at in Pokemon Red/Blue (Pidgey, Rattata, Caterpie, Weedle and Pikachu from the start, Growlithe and Dratini at 15, Snorlax at 30); evolved forms from the level they evolve at (Charmeleon at 16, Charizard at 36), stone and trade evolutions with their earlier form (Raichu with Pikachu). An evolved Pokemon is **caught at that level**, not at Lv1.
+- Base odds: **60%** for most, **35%** for final evolutions and for legendaries, which come from milestones (a bird for three weekly quests in a row, Mewtwo for the Champion, Mew after the other 150) and wait until caught. 40% of wild Pokemon are species you don't have yet, among those your level has reached.
 - **Keep working and it weakens.** Each task finished while it waits adds 25% to your odds, up to three times.
 - **The tall grass** holds up to 5 wild Pokemon. Each waits 24 hours, then leaves. Nothing opens on its own: the sidebar shows `Tall grass 2/5`; open it with `e`, a click or `ctrl+a e` and pick which one to throw at.
 - **The battle** is a painted Gen 1 stage: a backdrop, turf pads and name boxes as PNG art, with the CATCH odds and your lead's XP drawn live on top. A throw plays out before the result: the ball arcs over, the Pokemon goes inside, the ball wobbles 1 to 3 times, then Gotcha! with stars, a breakout, or the Pokemon runs off.
