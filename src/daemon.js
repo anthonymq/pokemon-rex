@@ -4,7 +4,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { writeJson, readJson, shared, settings, STATE_DIR } from "./herdr.js";
-import { nameOf, projectLabel, game, levelOf, PARTNERS } from "./game.js";
+import { nameOf, projectLabel, game, levelOf, memberKey, mascotShiny, PARTNERS } from "./game.js";
 import { AGENTS_FILE, PID_FILE, daemonPid, partnerOf, hasPartner, showNote } from "./core.js";
 import { connect, sendFrom, flushOutbox, playNoteSound } from "./client.js";
 import { REX, TERMINAL, LABELS, rex, api, ensureSidebar, fitSidebar, sidebarPrefs, blockCall, sessions as listSessions, view, windowBlocks, labelOf } from "./rex.js";
@@ -229,11 +229,11 @@ const PANE_NAMES = {
 function syncLabels(agents) {
   const tabs = new Map(), panes = new Map();
   if (settings().labels?.enabled === true) {
-    const pokemon = game().pokemon;
+    const g = game();
     const byWindow = new Map();
     for (const a of agents) {
       if (a.window) byWindow.set(a.window, [...(byWindow.get(a.window) ?? []), a]);
-      const level = levelOf(pokemon[a.partner]);
+      const level = levelOf(g.pokemon[memberKey(a.partner, mascotShiny(a.partner, g))]);
       panes.set(a.block, { session: a.session, label: `${nameOf(a.partner)} Lv${level} · ${projectLabel(a.project)}`.slice(0, 120) });
     }
     for (const [win, list] of byWindow) {
@@ -456,7 +456,8 @@ export async function runDaemon() {
       const busy = agentBlocks().filter(([, b]) => norm(agentState(b)) === "working").length;
       try { showNote(n.session, n, busy); } catch (error) { log(`toast failed: ${error}`); }
     }
-    const from = JSON.stringify([game().pokemon, shared(PARTNERS)]);
+    const g = game();
+    const from = JSON.stringify([g.pokemon, g.captures, shared(PARTNERS)]);
     if (namesFrom !== null && from !== namesFrom) touch();
     namesFrom = from;
   };

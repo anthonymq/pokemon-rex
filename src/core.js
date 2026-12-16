@@ -39,9 +39,7 @@ export function subSpecies(sub) {
   for (const c of String(sub.id ?? sub.title ?? "?")) hash = Math.imul(hash ^ c.codePointAt(0), 16777619);
   return BASE_FORMS[(hash >>> 0) % BASE_FORMS.length];
 }
-// A Pokemon the player owns (a mascot, the party, a catch): its shiny art when it is a shiny one.
-// Wild Pokemon and choices (starters, gifts) keep sprite(): only an owned Pokemon can be shiny.
-export const artOf = (id) => ((shared("pokedex.game")?.shiny ?? []).includes(id) ? path.join(ROOT, "assets", "pokemon", "shiny", `${id}.png`) : sprite(id));
+export const artOf = (id, shiny) => shiny ? path.join(ROOT, "assets", "pokemon", "shiny", `${id}.png`) : sprite(id);
 export const badgeArt = (id) => path.join(ROOT, "assets", "badges", `${id}.png`);
 
 // A project's mascot (PARTNERS, drawn on its cards): the saved one, else the default

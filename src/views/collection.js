@@ -3,7 +3,7 @@
 // used from the party, on the trainer card. The look matches pokemon-herdr's: a red frame, catches
 // lit on tonal tiles, Pokemon still missing shaded on the bare screen.
 import { POKEMON } from "../pokemon.js";
-import { game, projectLabel } from "../game.js";
+import { game, projectLabel, mascotShiny } from "../game.js";
 import { caught, partnerOf, sprite, artOf, keepDialogAlive } from "../core.js";
 import { call, shareOnX, shareMessage } from "../client.js";
 import { C, runApp, clip, len } from "../term.js";
@@ -73,13 +73,13 @@ export function runCollection(args) {
     const current = project ? partnerOf(project) : null;
     items.slice(scroll * per, (scroll + rowsVisible) * per).forEach((p, i) => {
       const x = left + (i % per) * cw, cy = top + Math.floor(i / per) * ch;
-      const got = have.has(p.id), on = p.id === sel, shiny = g.shiny.includes(p.id);
+      const got = have.has(p.id), on = p.id === sel, shiny = project ? mascotShiny(p.id, g) : g.shiny.includes(p.id);
       const bg = got ? C.band : C.green;
       s.fill(x, cy, cw - 1, ch - 1, bg, C.cream);
       s.pixel(`no:${p.id}`, x + 1, cy, `#${String(p.id).padStart(3, "0")}`, got ? "soft" : "mute");
       if (p.id === current) s.pixel(`cur:${p.id}`, x + 6, cy, "MASCOT", "amber");
       else if (shiny && got) s.put(x + cw - 3, cy, "✦", { fg: C.gold, bold: true });
-      s.image(`p:${p.id}`, artOf(p.id), x + 3, cy + 1, 6, 3);
+      s.image(`p:${p.id}`, artOf(p.id, shiny), x + 3, cy + 1, 6, 3);
       // A Pokemon still missing: its sprite under a shade in the screen colour (text draws over pictures).
       if (!got) for (let r = 1; r <= 3; r++) s.put(x + 3, cy + r, "▒".repeat(6), { fg: C.green });
       s.fill(x, cy + 4, cw - 1, 1, on ? C.cyan : bg, C.ink);

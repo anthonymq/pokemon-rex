@@ -6,7 +6,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { shared, writeJson, readJson, remoteState, settings, ROOT, STATE_DIR } from "herdr";
 import { call } from "../client.js";
-import { game, partyOf, progress, trainerLevel, projectLabel, savedKey, nameOf, BADGES, WILD_MAX, STREAK_NEED } from "../game.js";
+import { game, partyOf, progress, trainerLevel, projectLabel, savedKey, nameOf, memberName, mascotShiny, BADGES, WILD_MAX, STREAK_NEED } from "../game.js";
 import { needsExplainer } from "./party.js";
 import { dueRecap } from "./recap.js";
 import { agentsSnapshot, notes, toastable, sprite, artOf, frameOf, FRAME_MS, subSpecies, badgeArt, caught, ensureDaemon, openDialog, daemonPid, wildNow, streakNow, weekNow, rulesMismatch, NOTE_MS, GOTO_FILE } from "../core.js";
@@ -205,7 +205,7 @@ export function runSidebar() {
       const bg = active ? C.lcd : C.green, ink = active ? C.ink : C.lcd;
       s.fill(0, ry, W, 1, bg, ink);
       s.put(2, ry, "■", { fg: SQUARES[line.i % SQUARES.length] });
-      if (line.a) s.image(`t:${line.tab.id}`, artOf(line.a.partner), 4, ry, 2, 1);
+      if (line.a) s.image(`t:${line.tab.id}`, artOf(line.a.partner, mascotShiny(line.a.partner, g)), 4, ry, 2, 1);
       const state = line.a?.state;
       const mark = state === "blocked" ? "!" : state === "done" ? "*" : state === "working" ? SPIN[spin % 4] : "";
       s.pixel(`tab:${line.tab.id}`, line.a ? 7 : 4, ry, clip(line.name + (line.more > 0 ? ` +${line.more}` : ""), W - (line.a ? 7 : 4) - 3), active ? "ink" : "lcd");
@@ -294,11 +294,12 @@ export function runSidebar() {
       // agent's Pokemon plays its animation (frameOf); without frames it bobs.
       const bg = on ? C.cream : a.state === "blocked" ? C.amber : C.lcd;
       s.fill(it.x, ry, tw, sh, bg, C.ink);
-      const frame = a.state === "working" && !g.shiny.includes(a.partner) ? frameOf(a.partner, now) : null;
+      const shiny = mascotShiny(a.partner, g);
+      const frame = a.state === "working" && !shiny ? frameOf(a.partner, now) : null;
       if (frame) {
         animating = true;
         s.image(`a:${a.block}`, frame, it.x, ry, tw, sh, { crop: false });
-      } else s.image(`a:${a.block}`, artOf(a.partner), it.x, ry, tw, sh, { dy: a.state === "working" && s.phase ? 4 : 0 });
+      } else s.image(`a:${a.block}`, artOf(a.partner, shiny), it.x, ry, tw, sh, { dy: a.state === "working" && s.phase ? 4 : 0 });
       if (mark && mark !== " ") s.put(it.x + tw - 1, ry, mark, { fg: a.state === "blocked" ? C.flame : C.green, bold: true });
       // Its sub-agents: a count chip that opens the party, and the busy ones as small portraits in
       // the corner, most urgent first, as pokemon-herdr stacks them on its tiles.
@@ -338,7 +339,7 @@ export function runSidebar() {
       s.put(2, dy + 2, clip(a.msg || a.title || [where, a.subs.length ? `${a.subs.length} sub-agents` : ""].filter(Boolean).join(" · ") || "enter: go to its tab · p: mascot", W - 4), { fg: C.band });
       const lead = partyOf(g)[0];
       if (lead) {
-        const label = `★ ${nameOf(lead.id)} Lv${lead.level}`;
+        const label = `★ ${memberName(lead.key)} Lv${lead.level}`;
         s.put(2, dy + 3, clip(label, W - 4), { fg: C.band });
         if (W - 6 - len(label) >= 4) s.bar(3 + len(label), dy + 3, W - 5 - len(label), progress(lead.xp).into, C.green, C.lcdDim);
       } else s.put(2, dy + 3, clip("No starter yet · t", W - 4), { fg: C.flame });

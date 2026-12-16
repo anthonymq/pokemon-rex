@@ -2,7 +2,7 @@
 // records the agent reports beside its own (src/daemon.js `subs`), so each row shows what the agent
 // said about it: the Pokemon of its title (subSpecies), its status, its title and latest message.
 // `pokedex open party <block>`, or the +n chip and `a` in the sidebar. It follows agents.json live.
-import { projectLabel } from "../game.js";
+import { projectLabel, mascotShiny } from "../game.js";
 import { agentsSnapshot, artOf, sprite, subSpecies, keepDialogAlive } from "../core.js";
 import { C, runApp, clip, len } from "../term.js";
 import { plate } from "./chrome.js";
@@ -24,7 +24,7 @@ export function runParty(args = []) {
       return;
     }
     // The trainer: the agent's own mascot and project, then one row per sub-agent.
-    s.image("trainer", artOf(a.partner), 3, y, 4, 2);
+    s.image("trainer", artOf(a.partner, mascotShiny(a.partner)), 3, y, 4, 2);
     s.pixel("who", 8, y, clip(projectLabel(a.project).toUpperCase(), W - 12), "cream");
     s.put(8, y + 1, clip(`${a.subs.length} sub-agent${a.subs.length === 1 ? "" : "s"} · ${a.app || "agent"}`, W - 12), { fg: C.soft });
     y += 3;

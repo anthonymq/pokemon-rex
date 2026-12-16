@@ -1,13 +1,21 @@
 // Screens the trainer card opens over itself: the New Pokedex explainer, the starter choice, a
 // waiting gift and the party editor. Each is { render(s), onEvent(ev) }; `done(next)` hands the
 // pane back to the card, or to the screen named `next`.
-import { game, partyOf, progress, nameOf, trainerLevel, itemsFor, ITEMS, STARTERS, GIFTS, PARTY_MAX, DAYCARE } from "../game.js";
+import { game, partyOf, memberKey, memberName, progress, nameOf, trainerLevel, itemsFor, ITEMS, STARTERS, GIFTS, PARTY_MAX, DAYCARE } from "../game.js";
 import { caught, sprite, artOf } from "../core.js";
 import { call } from "../client.js";
 import { C, clip, len, wrap } from "../term.js";
 import { plate, section } from "./chrome.js";
 
 const pct = Math.round(DAYCARE * 100);
+function ownedMembers(g) {
+  const { classic, shiny } = g.captures, keys = [];
+  for (const id of caught()) {
+    if (Object.hasOwn(classic, id)) keys.push(memberKey(id));
+    if (Object.hasOwn(shiny, id)) keys.push(memberKey(id, true));
+  }
+  return keys;
+}
 // The one-time explainer, for a save that had progress before the party came (a new save starts
 // with it seen).
 export const needsExplainer = (g) => g.lifetime > 0 && !g.seen.includes("phase2");
@@ -122,9 +130,9 @@ export function makeScreen(name, { quit, done }) {
       y += 2;
       for (const line of wrap(step.text, Math.min(80, W - 4), 6)) s.put(2, y++, line, { fg: C.lcd });
       y++;
-      step.ids.slice(0, Math.floor((W - 4) / 7)).forEach((id, i) => {
+      step.ids.slice(0, Math.floor((W - 4) / 7)).forEach((key, i) => {
         s.fill(2 + i * 7, y, 6, 3, i === 0 && screen.sel === 0 ? C.cream : C.lcd, C.ink);
-        s.image(`e:${screen.sel}:${i}`, sprite(id), 2 + i * 7, y, 6, 3);
+        s.image(`e:${screen.sel}:${i}:${key}`, artOf(Math.abs(key), key < 0), 2 + i * 7, y, 6, 3);
       });
       footer(s, screen.sel < list.length - 1 ? "enter next" : "enter got it", "← → · esc skip");
     };
@@ -137,37 +145,38 @@ export function makeScreen(name, { quit, done }) {
   }
 
   if (name === "party") {
-    let sel = game().party[0] ?? caught()[0] ?? 1, scroll = 0, per = 1;
+    let sel = game().party[0], scroll = 0, per = 1;
+    const selectedIn = (have) => have.includes(sel) ? sel : have[0];
     const say = (text) => { message = text; };
-    const toggle = () => {
+    const toggle = (key) => {
       const party = game().party;
-      if (party.includes(sel)) {
+      if (party.includes(key)) {
         if (party.length === 1) return say("The party needs at least one Pokemon.");
-        act("setParty", [party.filter((id) => id !== sel)], () => say(`${nameOf(sel)} went to rest.`));
+        act("setParty", [party.filter((m) => m !== key)], () => say(`${memberName(key)} went to rest.`));
       } else if (party.length >= PARTY_MAX) say(`The party is full (${PARTY_MAX}): remove one first (space).`);
-      else act("setParty", [[...party, sel]], () => say(`${nameOf(sel)} joined the party.`));
+      else act("setParty", [[...party, key]], () => say(`${memberName(key)} joined the party.`));
     };
-    const makeLead = () => {
+    const makeLead = (key) => {
       const party = game().party;
-      if (party[0] === sel) return say(`${nameOf(sel)} already leads.`);
-      const out = !party.includes(sel) && party.length >= PARTY_MAX ? party[PARTY_MAX - 1] : null;
-      act("setLead", [sel], () => say(`${nameOf(sel)} leads the party${out ? `; ${nameOf(out)} went to rest` : ""}.`));
+      if (party[0] === key) return say(`${memberName(key)} already leads.`);
+      const out = !party.includes(key) && party.length >= PARTY_MAX ? party[PARTY_MAX - 1] : null;
+      act("setLead", [key], () => say(`${memberName(key)} leads the party${out ? `; ${memberName(out)} went to rest` : ""}.`));
     };
-    const useItem = (k) => {
+    const useItem = (key, k) => {
       const g = game();
-      if (!g.party.includes(sel)) return say("Stones and the Link Cable work on party members.");
-      const use = itemsFor(sel, g)[k];
+      if (!g.party.includes(key)) return say("Stones and the Link Cable work on party members.");
+      const use = itemsFor(key, g)[k];
       if (!use) return;
       if (!use.have) return say(`No ${ITEMS[use.item].name} in the bag.`);
-      const from = sel;
-      act("useItem", [from, use.item], (to) => {
+      act("useItem", [key, use.item], (to) => {
         if (!to) return say("Nothing happened.");
         sel = to;
-        say(`${nameOf(from)} evolved into ${nameOf(to)}!`);
+        say(`${memberName(key)} evolved into ${memberName(to)}!`);
       });
     };
     screen.render = (s) => {
-      const W = s.cols, H = s.rows, g = game(), have = caught(), party = partyOf(g);
+      const W = s.cols, H = s.rows, g = game(), have = ownedMembers(g), party = partyOf(g);
+      const selected = selectedIn(have);
       s.fill(0, 0, W, H, C.green, C.lcd);
       let y = plate(s, "PARTY", quit) + 1;
 
@@ -181,61 +190,67 @@ export function makeScreen(name, { quit, done }) {
         const x = 2 + i * sw, p = party[i];
         s.fill(x, y, sw - 1, 6, p ? (i === 0 ? C.cream : C.lcd) : C.band, C.ink);
         if (!p) continue;
-        s.image(`pt:${i}:${p.id}`, artOf(p.id), x + Math.floor((sw - 7) / 2), y, 6, 3);
+        s.image(`pt:${i}:${p.key}`, artOf(p.id, p.shiny), x + Math.floor((sw - 7) / 2), y, 6, 3);
         s.pixel(`ptk:${i}`, x, y, i === 0 ? "★" : String(i + 1), i === 0 ? "flame" : "band");
-        s.put(x + 1, y + 3, clip(nameOf(p.id), sw - 3), { fg: C.ink, bold: p.id === sel });
+        if (p.shiny) s.put(x + sw - 2, y + 3, "✦", { fg: C.flame, bold: true });
+        s.put(x + 1, y + 3, clip(nameOf(p.id), sw - 3), { fg: C.ink, bold: p.key === selected });
         const lv = `Lv${p.level}`;
         s.put(x + 1, y + 4, lv, { fg: C.band });
         if (i === 0) s.put(x + 2 + len(lv), y + 4, "LEAD", { fg: C.flame, bold: true });
         s.bar(x + 1, y + 5, sw - 3, progress(p.xp).into, C.green, C.lcdDim);
-        s.hit(x, y, sw - 1, 6, () => { sel = p.id; });
+        s.hit(x, y, sw - 1, 6, () => { sel = p.key; });
       }
       y += 7;
 
-      // Every caught Pokemon to pick from.
+      // Every registered form to pick from.
       section(s, "h:dex", 2, y, "YOUR POKEMON", W - 4);
       y++;
       const cw = 9, ch = 4, top = y, bottom = H - 2;
       per = Math.max(1, Math.floor((W - 3) / cw));
       const rows = Math.max(1, Math.floor((bottom - top) / ch));
-      const index = Math.max(0, have.indexOf(sel));
+      const index = Math.max(0, have.indexOf(selected));
       const row = Math.floor(index / per);
       if (row < scroll) scroll = row;
       if (row >= scroll + rows) scroll = row - rows + 1;
-      if (!have.length) s.put(2, top, "Nothing caught yet.", { fg: C.soft });
-      have.slice(scroll * per, (scroll + rows) * per).forEach((id, i) => {
-        const x = 2 + (i % per) * cw, cy = top + Math.floor(i / per) * ch, on = id === sel;
-        const at = g.party.indexOf(id);
+      if (selected === undefined) {
+        s.put(2, top, "Nothing caught yet.", { fg: C.soft });
+        return footer(s, "", "esc");
+      }
+      have.slice(scroll * per, (scroll + rows) * per).forEach((key, i) => {
+        const x = 2 + (i % per) * cw, cy = top + Math.floor(i / per) * ch, on = key === selected;
+        const at = g.party.indexOf(key), shiny = key < 0;
         s.fill(x, cy, cw - 1, ch - 1, on ? C.cream : C.lcd, C.ink);
-        s.image(`d:${id}`, artOf(id), x + 1, cy, 6, 3);
+        s.image(`d:${key}`, artOf(Math.abs(key), shiny), x + 1, cy, 6, 3);
+        if (shiny) s.put(x, cy, "✦", { fg: C.flame, bold: true });
         if (at >= 0) s.put(x + cw - 2, cy, at === 0 ? "★" : "●", { fg: at === 0 ? C.flame : C.green, bold: true });
-        s.put(x, cy + ch - 1, clip(`Lv${progress(g.pokemon[id]).level}`, cw - 1), { fg: on ? C.cream : C.soft, bold: on });
-        s.hit(x, cy, cw - 1, ch - 1, () => (sel === id ? makeLead() : void (sel = id)));
+        s.put(x, cy + ch - 1, clip(`Lv${progress(g.pokemon[key]).level}`, cw - 1), { fg: on ? C.cream : C.soft, bold: on });
+        s.hit(x, cy, cw - 1, ch - 1, () => (selectedIn(have) === key ? makeLead(key) : void (sel = key)));
       });
 
       // Footer: the selected Pokemon, and what its stones would do.
-      const xp = g.pokemon[sel] ?? 0, at = g.party.indexOf(sel);
-      const items = at >= 0 ? itemsFor(sel, g) : [];
-      const info = `${nameOf(sel)} Lv${progress(xp).level} · ${xp} XP${at === 0 ? " · lead" : at > 0 ? " · Day Care" : ""}`;
+      const xp = g.pokemon[selected] ?? 0, at = g.party.indexOf(selected);
+      const items = at >= 0 ? itemsFor(selected, g) : [];
+      const info = `${memberName(selected)} Lv${progress(xp).level} · ${xp} XP${at === 0 ? " · lead" : at > 0 ? " · Day Care" : ""}`;
       const uses = items.map((u, i) => `${i + 1} ${ITEMS[u.item].name} ×${u.have} → ${nameOf(u.to)}`).join(" · ");
       footer(s, uses ? `${info} · ${uses}` : info, "enter lead · space add/remove · esc");
     };
     screen.onEvent = (ev) => {
       message = "";
-      const have = caught();
-      const index = Math.max(0, have.indexOf(sel));
-      const move = (to) => { if (have.length) sel = have[Math.max(0, Math.min(have.length - 1, to))]; };
+      if (ev.key === "escape" || ev.key === "q") return done(null);
+      const have = ownedMembers(game()), selected = selectedIn(have);
+      if (selected === undefined) return;
+      const index = have.indexOf(selected);
+      const move = (to) => { sel = have[Math.max(0, Math.min(have.length - 1, to))]; };
       if (ev.wheel) return move(index + ev.wheel * per);
       switch (ev.key) {
         case "left": case "h": return move(index - 1);
         case "right": case "l": return move(index + 1);
         case "up": case "k": return move(index - per);
         case "down": case "j": return move(index + per);
-        case "enter": return makeLead();
-        case " ": case "a": return toggle();
-        case "escape": case "q": return done(null);
+        case "enter": return makeLead(selected);
+        case " ": case "a": return toggle(selected);
       }
-      if (/^[1-3]$/.test(ev.char ?? "")) useItem(Number(ev.char) - 1);
+      if (/^[1-3]$/.test(ev.char ?? "")) useItem(selected, Number(ev.char) - 1);
     };
   }
   return screen;

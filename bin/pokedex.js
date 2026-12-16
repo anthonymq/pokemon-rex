@@ -4,7 +4,7 @@ import fs from "node:fs";
 import path from "node:path";
 import os from "node:os";
 import { shared, STATE_DIR, readJson } from "../src/herdr.js";
-import { game, partyOf, trainerLevel, nameOf, projectLabel, options, CAUGHT, GAME, GIFTS, PARTNERS, WILD_MAX, ENCOUNTER_MS, RULES_VERSION, STREAK_NEED } from "../src/game.js";
+import { game, partyOf, trainerLevel, nameOf, memberName, projectLabel, options, CAUGHT, GAME, GIFTS, PARTNERS, WILD_MAX, ENCOUNTER_MS, RULES_VERSION, STREAK_NEED } from "../src/game.js";
 import { call, connect, loadState, serverDir, shareOnX, shareMessage, OUTBOX } from "../src/client.js";
 import { agentsSnapshot, caught, daemonPid, ensureDaemon, openDialog, wildNow, streakNow, weekNow, rulesMismatch, LOG_FILE } from "../src/core.js";
 import { toggleSidebar, ownSession } from "../src/rex.js";
@@ -127,7 +127,7 @@ switch (cmd) {
     const party = partyOf(g);
     if (!party.length) console.log(`party     no starter yet${g.bank ? ` (${g.bank} XP waiting)` : ""}: choose it on the trainer card`);
     party.forEach((p, i) => {
-      console.log(`party     ${nameOf(p.id).padEnd(12)} Lv ${String(p.level).padStart(3)}  ${p.xp} XP${i === 0 ? "  lead" : "  Day Care"}`);
+      console.log(`party     ${memberName(p.key).padEnd(18)} Lv ${String(p.level).padStart(3)}  ${p.xp} XP${i === 0 ? "  lead" : "  Day Care"}`);
     });
     for (const tr of g.gifts.pending) console.log(`gift      waiting (trainer Lv ${tr}): ${GIFTS.find((x) => x.tr === tr)?.ids.map(nameOf).join(" or ")}, on the trainer card`);
     const mascots = shared(PARTNERS) ?? {};

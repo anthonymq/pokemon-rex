@@ -41,7 +41,8 @@ export function runTrainer() {
 
     // Who you are: the lead, the trainer level and its XP, and the totals.
     s.fill(X - 1, y, IW + 2, 4, C.band, C.cream);
-    if (party[0]) s.image("lead", artOf(party[0].id), X, y, 8, 4);
+    const lead = party[0];
+    if (lead) s.image("lead", artOf(lead.id, lead.shiny), X, y, 8, 4);
     const lx = X + 10;
     s.pixel("tr", lx, y, `TRAINER LV ${tr}`, "cream");
     const barW = Math.min(26, Math.max(10, Math.floor(IW / 3) - 2));
@@ -142,7 +143,7 @@ export function runTrainer() {
         });
         else gv.fame.party.forEach((m, i) => {
           if (i * 7 + 6 > c.w) return;
-          s.image(`fame:${i}:${m.id}`, artOf(m.id), c.x + i * 7, cy + 2, 6, 3);
+          s.image(`fame:${i}:${m.id}`, artOf(m.id, m.shiny), c.x + i * 7, cy + 2, 6, 3);
         });
         cy += gymRows + 2;
       }
@@ -199,9 +200,9 @@ export function runTrainer() {
         if (!fits(ry, 2)) return;
         const { into: lvInto } = progress(p.xp);
         s.fill(x, ry, colW - 1, 2, i === 0 ? C.band : C.green, C.cream);
-        s.image(`x:${i}:${p.id}`, artOf(p.id), x + 1, ry, 4, 2);
+        s.image(`x:${i}:${p.key}`, artOf(p.id, p.shiny), x + 1, ry, 4, 2);
         s.pixel(`pn:${i}`, x + 6, ry, clip(nameOf(p.id).toUpperCase(), 13), "cream");
-        if (g.shiny.includes(p.id)) s.put(x + 19, ry, "✦", { fg: C.gold });
+        if (p.shiny) s.put(x + 19, ry, "✦", { fg: C.gold });
         const lv = `LV ${p.level}`;
         s.pixel(`pl:${i}`, x + colW - 2 - len(lv), ry, lv, "cream");
         const xp = `${p.xp} XP`, bw = Math.max(4, colW - 24 - len(xp));
@@ -239,8 +240,8 @@ export function runTrainer() {
         if (!g.recent.length) s.put(c.x, cy + 2, clip("None yet. Wild Pokemon wait in the tall grass after finished tasks.", c.w), { fg: C.mute });
         g.recent.slice(0, Math.floor(c.w / 7)).forEach((r, i) => {
           const x = c.x + i * 7;
-          s.image(`r:${i}:${r.id}`, artOf(r.id), x, cy + 1, 6, 3);
-          if (g.shiny.includes(r.id)) s.put(x + 2, cy + 4, "✦✦", { fg: C.gold });
+          s.image(`r:${i}:${r.id}`, artOf(r.id, r.shiny), x, cy + 1, 6, 3);
+          if (r.shiny) s.put(x + 2, cy + 4, "✦✦", { fg: C.gold });
         });
         cy += 5;
       }

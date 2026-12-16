@@ -4,7 +4,7 @@
 // The sidebar opens it once a day (STATE_DIR/recap.json); `pokedex open recap [day]` any time.
 import path from "node:path";
 import { remoteState, STATE_DIR, readJson, writeJson } from "herdr";
-import { game, partyOf, progress, nameOf } from "../game.js";
+import { game, partyOf, progress, nameOf, memberName } from "../game.js";
 import { artOf, streakNow, keepDialogAlive } from "../core.js";
 import { C, runApp, clip, len } from "../term.js";
 import { plate, section } from "./chrome.js";
@@ -71,8 +71,8 @@ export function runRecap(args = []) {
     // The lead: who earned the day's XP, and how far into its level it is.
     const lead = partyOf(g)[0];
     if (lead && y + 3 < H - 1) {
-      s.image("lead", artOf(lead.id), 3, y, 6, 3);
-      const label = `${nameOf(lead.id).toUpperCase()}`;
+      s.image("lead", artOf(lead.id, lead.shiny), 3, y, 6, 3);
+      const label = memberName(lead.key).toUpperCase();
       s.pixel("lead:n", 10, y, clip(label, IW - 8), "cream");
       s.put(11 + len(label), y, clip(`LEAD · Lv${lead.level}`, Math.max(0, IW - 9 - len(label))), { fg: C.soft });
       s.bar(10, y + 1, Math.max(4, IW - 8), progress(lead.xp).into, C.cyan, C.band);
@@ -87,8 +87,9 @@ export function runRecap(args = []) {
       const fit = Math.max(0, Math.floor((IW + 1) / 8));
       caughtThatDay.slice(0, fit).forEach((id, i) => {
         if (y + 4 > H - 1) return;
-        s.image(`c:${id}`, artOf(id), 3 + i * 8, y, 6, 3);
-        s.put(3 + i * 8, y + 3, clip(nameOf(id), 7), { fg: g.shiny.includes(id) ? C.gold : C.lcd });
+        const shiny = g.dex[id].shiny;
+        s.image(`c:${id}`, artOf(id, shiny), 3 + i * 8, y, 6, 3);
+        s.put(3 + i * 8, y + 3, clip(nameOf(id), 7), { fg: shiny ? C.gold : C.lcd });
       });
       if (caughtThatDay.length > fit && fit) s.put(3 + fit * 8 - 2, y + 1, `+${caughtThatDay.length - fit}`, { fg: C.soft });
     }

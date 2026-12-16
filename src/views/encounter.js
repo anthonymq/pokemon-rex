@@ -3,7 +3,7 @@
 // The look matches pokemon-herdr's battle screen, drawn like a Game Boy's: the wild Pokemon and
 // your lead on turf pads over a sage field, a status plate each, and under them the text box with
 // the balls to throw. The tall grass waits below the screen, in the red housing.
-import { game, nameOf, throwRate, partyOf, progress, ITEMS, ENCOUNTER_MS, WILD_MAX } from "../game.js";
+import { game, nameOf, memberName, throwRate, partyOf, progress, ITEMS, ENCOUNTER_MS, WILD_MAX } from "../game.js";
 import { call } from "../client.js";
 import { sprite, artOf, wildNow, keepDialogAlive } from "../core.js";
 import { C, art, runApp, clip, len, wrap } from "../term.js";
@@ -209,7 +209,7 @@ export function runEncounter() {
     const lh = Math.max(3, wh - 1), lw = lh * 2, ly = by - 2 - lh;
     if (roomy && lead) {
       turf(s, 3, ly + lh - 1, lw + 2 * PAD);
-      s.image("lead", artOf(lead.id), 3 + PAD, ly, lw, lh, { ...STAGE, dy: !result && !s.phase ? 3 : 0 });
+      s.image("lead", artOf(lead.id, lead.shiny), 3 + PAD, ly, lw, lh, { ...STAGE, dy: !result && !s.phase ? 3 : 0 });
     }
 
     if (throwing) {
@@ -259,7 +259,7 @@ export function runEncounter() {
       if (!lead) label("ready", lpx + 1, y, clip("TRAINER READY", lpw - 3), "ink");
       else {
         const lv = chip(s, label, "lv", lpx + lpw - 3, y, `LV ${lead.level}`, "lcd");
-        label("lead", lpx + 1, y, clip(nameOf(lead.id).toUpperCase(), lpw - 4 - lv), "ink");
+        label("lead", lpx + 1, y, clip(memberName(lead.key).toUpperCase(), lpw - 4 - lv), "ink");
         label("xp", lpx + 1, y + 1, "XP", "band");
         meter(s, lpx + 4, y + 1, lpw - 6, progress(lead.xp).into, C.cyan);
       }
