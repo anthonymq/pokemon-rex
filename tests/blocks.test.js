@@ -54,8 +54,8 @@ test("frames waiting for a block merge into one", () => {
   expect(mergeFrames({ rows: { 1: "a" }, full: false }, { rows: { 2: "c" }, full: true })).toEqual({ rows: { 2: "c" }, full: true });
 });
 
-test("views open as blocks only on a Rex that has them, with their plugin running", () => {
-  const ours = { name: CREATOR, flavors: [{ name: "sidebar" }] };
+test("dialogs open as blocks only on a Rex that has them, with their plugin running", () => {
+  const ours = { name: CREATOR, flavors: [{ name: "collection" }] };
   expect(offersBlocks({ creators: [{ name: "com.superlogical.terminal", flavors: [] }, ours] })).toBe(true);
   expect(offersBlocks({ creators: [{ ...ours, availability: { reason: "plugin_failed" } }] })).toBe(false);
   expect(offersBlocks({ creators: [] })).toBe(false);

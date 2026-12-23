@@ -1,12 +1,11 @@
--- The Pokedex as Rex block types (Rex 1.1's experimental Lua blocks), declared by ../init.lua with
--- rex.plugin. A block here only paints and listens: the views stay in src/views, run by the daemon
+-- The Pokedex's dialogs as Rex block types (Rex 1.1's experimental Lua blocks), declared by ../init.lua
+-- with rex.plugin. A block here only paints and listens: the views stay in src/views, run by the daemon
 -- (src/blocks.js). A block tells it what happens with events (`hello`, `input`), and the daemon answers
 -- with the rows that changed, through the `frame` method. Rex ends any program a block starts after 30
 -- seconds, so the views can't run from here.
 local settings = rex.settings or {}
 local CREATOR = "com.anthonymq.pokedex."
 local TYPES = {
-  { "sidebar", "Pokedex", "Your projects and coding agents, each with its Pokemon." },
   { "collection", "Kanto Dex", "The 151, caught or not. With args --pick <project>, chooses its mascot." },
   { "trainer", "Trainer Card", "Trainer level, quests, gyms, party, bag and badges." },
   { "encounter", "Wild Pokemon", "The tall grass: throw a ball at a waiting Pokemon, or run." },

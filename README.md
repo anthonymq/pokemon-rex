@@ -197,7 +197,7 @@ Optional, in `~/.local/state/rex-pokedex/config.json`:
 | `sidebar.auto` | Keep the sidebar open in every session's current tab, so it is there wherever you switch. |
 | `labels.enabled` | Name agent tabs after their mascot. |
 | `toasts.enabled` | The floating news pane (on by default). |
-| `ui` | `"terminal"` keeps the painted terminal panes on a Rex that has native blocks (see below). |
+| `ui` | `"terminal"` keeps the dialogs in painted terminal panes on a Rex that has native blocks (see below). |
 
 Game options are the server's, shared with pokemon-herdr, and shown by `pokedex status` and on the trainer card: `pokedex set alert off|on|smart` and `pokedex set hard-mode on|off`.
 
@@ -232,16 +232,16 @@ pokedex stop | log             # the daemon
 
 ## Native blocks
 
-On Rex Server 1.1 (a preview for now), the sidebar and every dialog are native Rex blocks instead of programs in a terminal: seven block types, `com.anthonymq.pokedex.sidebar`, `.collection`, `.trainer`, `.encounter`, `.recap`, `.party` and `.toast`. `init.lua` declares them, so there is nothing to turn on.
+On Rex Server 1.1 (a preview for now), every dialog is a native Rex block instead of a program in a terminal: six block types, `com.anthonymq.pokedex.collection`, `.trainer`, `.encounter`, `.recap`, `.party` and `.toast`. `init.lua` declares them, so there is nothing to turn on.
 
-![The sidebar and the battle as native blocks](docs/blocks.png)
+![The battle and the Kanto Dex as native blocks](docs/blocks.png)
 
-- **They come back.** After `rex config reload` or a Rex restart every block is where it was, a hidden battle included. A terminal pane comes back as a shell.
+- **They come back.** After `rex config reload` or a Rex restart every dialog is where it was, a hidden battle included. A terminal pane comes back as a shell.
 - **They open like any block**: `rex block new com.anthonymq.pokedex.collection`. `pokedex open` and the keys open them too, as before.
 - **The art is coarser.** Rex's Lua blocks can't show pictures yet, so sprites are drawn with block characters, 2 x 3 dots a cell, and the pixel font is ordinary text.
-- **No native alerts.** Only a terminal can report a program status, so news shows in the sidebar's news row and the toast.
+- **The sidebar stays a terminal pane**, with its real sprites and Rex's native alerts, which a block can't have.
 
-Prefer the painted panes? Set `"ui": "terminal"` in the settings. An older Rex always gets them. Rex's block API is experimental and undocumented (this was built against 1.1.0-preview.3), so an update may break the blocks; that setting is the way back.
+Prefer the painted dialogs? Set `"ui": "terminal"` in the settings. An older Rex always gets them. Rex's block API is experimental and undocumented (this was built against 1.1.0-preview.3), so an update may break the blocks; that setting is the way back.
 
 ---
 

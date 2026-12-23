@@ -88,12 +88,13 @@ export function windowCells(session, win) {
   return { cols: 160, rows: 48 };
 }
 
-// Native blocks (blocks/init.lua, src/blocks.js): this creator offers one block type per view.
+// Native blocks (blocks/init.lua, src/blocks.js): this creator offers one block type per dialog. The sidebar
+// stays a terminal: a block can't show its pictures or report its news as a program status.
 export const CREATOR = "com.anthonymq.pokedex";
-export const VIEWS = ["sidebar", "collection", "trainer", "encounter", "recap", "party", "toast"];
+export const VIEWS = ["collection", "trainer", "encounter", "recap", "party", "toast"];
 // Whether `types` (rex block types --json) offers ours, with its plugin running.
-export const offersBlocks = (types) => (types?.creators ?? []).some((c) => c.name === CREATOR && !c.availability && c.flavors?.some((f) => f.name === "sidebar"));
-// Views open as native blocks when this Rex has them ready, unless config.json says { "ui": "terminal" }.
+export const offersBlocks = (types) => (types?.creators ?? []).some((c) => c.name === CREATOR && !c.availability && c.flavors?.some((f) => f.name === VIEWS[0]));
+// Dialogs open as native blocks when this Rex has them ready, unless config.json says { "ui": "terminal" }.
 let offered = { at: 0, ready: false };
 function useBlocks() {
   if (settings().ui === "terminal") return false;
@@ -101,7 +102,7 @@ function useBlocks() {
   return offered.ready;
 }
 // The pane a view runs in: our own block type, else a terminal running it.
-const pane = (view, args = []) => (useBlocks() ? {
+const pane = (view, args = []) => (VIEWS.includes(view) && useBlocks() ? {
   flavor: `${CREATOR}.${view}`, label: LABELS[view] ?? "Pokedex", options: { args },
 } : {
   flavor: `${TERMINAL}.shell`,
