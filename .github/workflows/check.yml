@@ -9,9 +9,20 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      # A rules change comes as a branch of the same name in both repos: compare with that one while it
+      # exists, else with the server's main.
+      - name: find the server's branch
+        id: server
+        env:
+          BRANCH: ${{ github.head_ref || github.ref_name }}
+        run: |
+          if git ls-remote --exit-code https://github.com/anthonymq/pokedex-agents-server "refs/heads/$BRANCH" > /dev/null; then ref="$BRANCH"; else ref=main; fi
+          echo "comparing with pokedex-agents-server $ref"
+          echo "ref=$ref" >> "$GITHUB_OUTPUT"
       - uses: actions/checkout@v4
         with:
           repository: anthonymq/pokedex-agents-server
+          ref: ${{ steps.server.outputs.ref }}
           path: pokedex-agents-server
       - uses: oven-sh/setup-bun@v2
       - name: game.js and pokemon.js copies match the server's
