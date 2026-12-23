@@ -5,6 +5,6 @@
   "type": "module",
   "private": true,
   "bin": { "pokedex": "bin/pokedex.js" },
-  "scripts": { "test": "bun test ./tests" },
+  "scripts": { "test": "bun test --isolate ./tests" },
   "license": "Apache-2.0"
 }

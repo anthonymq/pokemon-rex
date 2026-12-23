@@ -172,3 +172,9 @@ rex.bind("ctrl+a>w", "pokedex_tall_grass")
 
 -- XP counts while the daemon runs, so start it with the server. A second copy exits at once.
 rex.exec.start({ bun, cli, "daemon" }, { detach = true, stdout = false, stderr = false })
+
+-- The views as native Rex blocks, on a Rex that has them (1.1): the daemon draws them (blocks/init.lua,
+-- src/blocks.js). Without them, or with { "ui": "terminal" } in config.json, they run in terminal panes.
+if rex.plugin then
+  rex.plugin{ name = "pokedex", module = "pokedex.blocks", settings = { bun = bun, cli = cli } }
+end

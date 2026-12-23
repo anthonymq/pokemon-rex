@@ -11,7 +11,7 @@ import { needsExplainer } from "./party.js";
 import { dueRecap } from "./recap.js";
 import { agentsSnapshot, notes, toastable, sprite, artOf, frameOf, FRAME_MS, subSpecies, badgeArt, caught, ensureDaemon, openDialog, daemonPid, wildNow, streakNow, weekNow, rulesMismatch, NOTE_MS, GOTO_FILE } from "../core.js";
 import { api, rex, view, findWindow, fitColumns, ownSession } from "../rex.js";
-import { C, runApp, clip, len, ago } from "../term.js";
+import { C, IN_BLOCK, light, runApp, clip, len, ago } from "../term.js";
 
 const SESSION = ownSession();
 const BLOCK = process.env.REX_BLOCK;
@@ -35,6 +35,7 @@ export function runSidebar() {
   const announced = new Set();
   let nativeNote = null;
   const status = (state, text = "") => {
+    if (IN_BLOCK) return; // the protocol is a terminal's; a block's stdout carries its frames
     const msg = Buffer.from([...text.replace(/[\x00-\x1f\x7f-\x9f]/g, " ")].slice(0, 480).join("")).toString("base64");
     process.stdout.write(`\x1b]7501;state=${state}:app=pokedex:title=UG9rZWRleA==:msg=${msg}\x1b\\`);
   };
@@ -132,7 +133,7 @@ export function runSidebar() {
     // Fixed one-cell side caps preserve the moulding at 30 and 40 columns; only the
     // middle stretches. Screen interiors are transparent so live cell fills stay visible.
     const housing = (name, row, rows) => {
-      if (rows <= 0) return;
+      if (rows <= 0 || (IN_BLOCK && name === "top")) return; // the top has small print on it
       const height = name === "top" ? 120 : name === "bottom" ? 80 : 40;
       for (const [part, x, cols, sx, sw] of [
         ["l", 0, 1, 0, 20], ["m", 1, W - 2, 20, 560], ["r", W - 1, 1, 580, 20],
@@ -147,18 +148,18 @@ export function runSidebar() {
     const anyBlocked = agents.some((a) => a.state === "blocked"), anyWorking = agents.some((a) => a.state === "working");
     // Two rows: a small lens, the name at twice the letter size, the lights; then the pink rule.
     s.image("lens", art("lens"), 1, 0, 4, 2, plain);
-    if (W >= 22) s.image("title", art("title"), 6, 0, 14, 2, plain);
+    if (W >= 22) s.image("title", art("title"), 6, 0, 14, 2, { ...plain, alt: ["P O K E D E X", C.cream] });
     else s.put(6, 0, clip("POKEDEX", W - 7), { fg: C.cream, bold: true });
     if (W >= 28) {
-      s.image("l1", art(anyBlocked ? "light-yellow" : "light-off"), W - 7, 0, 2, 1, plain);
-      s.image("l2", art(anyWorking ? "light-cyan" : "light-off"), W - 5, 0, 2, 1, plain);
-      s.image("l3", art("light-lcd"), W - 3, 0, 2, 1, plain);
+      light(s, "l1", anyBlocked ? "yellow" : "off", W - 7, 0);
+      light(s, "l2", anyWorking ? "cyan" : "off", W - 5, 0);
+      light(s, "l3", "lcd", W - 3, 0);
     }
     let y = 3;
 
     const header = (title, right, fn, name) => {
-      s.image(`h:${name}`, art("light-cyan"), 1, y, 2, 1, plain);
-      if (W >= 4 + len(title) + 3) s.image(`ht:${name}`, art(name), 4, y, len(title), 1, plain);
+      light(s, `h:${name}`, "cyan", 1, y);
+      if (W >= 4 + len(title) + 3) s.image(`ht:${name}`, art(name), 4, y, len(title), 1, { ...plain, alt: [title, C.cream] });
       else s.put(4, y, clip(title, W - 6 - len(right ?? "")), { fg: C.cream, bold: true });
       if (right) s.put(W - len(right) - 1, y, right, { fg: C.cream });
       if (fn) s.hit(0, y, W, 1, fn);
@@ -205,7 +206,7 @@ export function runSidebar() {
       const bg = active ? C.lcd : C.green, ink = active ? C.ink : C.lcd;
       s.fill(0, ry, W, 1, bg, ink);
       s.put(2, ry, "■", { fg: SQUARES[line.i % SQUARES.length] });
-      if (line.a) s.image(`t:${line.tab.id}`, artOf(line.a.partner, mascotShiny(line.a.partner, g)), 4, ry, 2, 1);
+      if (line.a) s.image(`t:${line.tab.id}`, artOf(line.a.partner, mascotShiny(line.a.partner, g)), 4, ry, 2, 1, { alt: ["●", active ? C.band : C.mute] });
       const state = line.a?.state;
       const mark = state === "blocked" ? "!" : state === "done" ? "*" : state === "working" ? SPIN[spin % 4] : "";
       s.pixel(`tab:${line.tab.id}`, line.a ? 7 : 4, ry, clip(line.name + (line.more > 0 ? ` +${line.more}` : ""), W - (line.a ? 7 : 4) - 3), active ? "ink" : "lcd");
@@ -229,7 +230,7 @@ export function runSidebar() {
     const have = caught().length;
     const right = `Caught ${have} / 151 ›`;
     s.fill(1, y, W - 2, 1, C.lcd, C.ink);
-    if (W >= 14) s.image("kanto", art("kanto"), 2, y, 9, 1, plain);
+    if (W >= 14) s.image("kanto", art("kanto"), 2, y, 9, 1, { ...plain, alt: ["KANTO DEX", C.ink] });
     else s.put(2, y, clip("KANTO DEX", W - 4), { fg: C.ink, bold: true });
     if (W - 4 - 10 >= len(right)) {
       s.pixel("caught", W - 2 - len(right), y, right.slice(0, -1), "band");
@@ -279,8 +280,8 @@ export function runSidebar() {
         // The four status words and the count's digits are pixel-font pictures; a session name
         // (when grouped by session) is ordinary text.
         if (GROUPS.some(([, l]) => l === it.group.label) && W >= len(label) + 5) {
-          s.image(`g:${it.group.label}`, art(word), 1, ry, len(it.group.label), 1, plain);
-          [...String(it.group.list.length)].forEach((digit, k) => s.image(`g:${it.group.label}:${k}`, art(`digit-${digit}`), 2 + len(it.group.label) + k, ry, 1, 1, plain));
+          s.image(`g:${it.group.label}`, art(word), 1, ry, len(it.group.label), 1, { ...plain, alt: [it.group.label, C.rose] });
+          [...String(it.group.list.length)].forEach((digit, k) => s.image(`g:${it.group.label}:${k}`, art(`digit-${digit}`), 2 + len(it.group.label) + k, ry, 1, 1, { ...plain, alt: [digit, C.rose] }));
         } else s.pixel(`gl:${it.group.label}`, 1, ry, clip(label, W - 4), "rose");
         const from = 2 + len(clip(label, W - 4));
         if (W - from - 3 > 0) s.put(from, ry, "─".repeat(W - from - 3), { fg: C.pink });
@@ -306,7 +307,7 @@ export function runSidebar() {
       if (a.subs.length) {
         s.put(it.x, ry, `+${a.subs.length}`, { fg: C.cream, bg: C.green, bold: true });
         const busy = a.subs.filter((k) => k.state === "working" || k.state === "blocked").sort((p, q) => URGENCY[p.state] - URGENCY[q.state]).slice(0, Math.floor(tw / 2) - 1);
-        busy.forEach((k, j) => s.image(`sub:${a.block}:${k.id}`, sprite(subSpecies(k)), it.x + tw - 2 * (j + 1), ry + sh - 1, 2, 1));
+        busy.forEach((k, j) => s.image(`sub:${a.block}:${k.id}`, sprite(subSpecies(k)), it.x + tw - 2 * (j + 1), ry + sh - 1, 2, 1, { alt: ["●", k.state === "blocked" ? C.flame : C.lens] }));
       }
       const plate = on ? C.green : a.state === "blocked" ? C.flame : C.lcdDim;
       s.fill(it.x, ry + sh, tw, 1, plate, C.ink);
@@ -388,7 +389,7 @@ export function runSidebar() {
     for (const b of BADGES.filter((b) => !b.rank)) {
       if (x + 1 >= chipW) break;
       // An earned badge shows its art; a locked one is an empty socket.
-      if (g.badges.includes(b.id)) s.image(`badge:${b.id}`, badgeArt(b.id), x, fy, 2, 1, plain);
+      if (g.badges.includes(b.id)) s.image(`badge:${b.id}`, badgeArt(b.id), x, fy, 2, 1, { ...plain, alt: ["◆", b.color] });
       else s.put(x, fy, "○", { fg: C.lcdDim });
       x += 2;
     }

@@ -59,6 +59,8 @@ switch (cmd) {
   case "toast": (await import("../src/views/toast.js")).runToast(); break;
   case "recap": (await import("../src/views/recap.js")).runRecap(args); break;
   case "party": (await import("../src/views/subparty.js")).runParty(args); break;
+  // Starts the daemon when it isn't running: a native block asks for it, having nobody to draw it.
+  case "ensure": ensureDaemon(); break;
   case "daemon": await (await import("../src/daemon.js")).runDaemon(); break;
 
   // Opening things from a key binding or a shell.
