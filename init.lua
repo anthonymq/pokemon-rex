@@ -171,4 +171,7 @@ rex.bind("ctrl+a>a", "pokedex_go_to_agent")
 rex.bind("ctrl+a>w", "pokedex_tall_grass")
 
 -- XP counts while the daemon runs, so start it with the server. A second copy exits at once.
-rex.exec.start({ bun, cli, "daemon" }, { detach = true, stdout = false, stderr = false })
+-- Rex hands what it starts its own open files, its start lock among them. The daemon outlives Rex, and
+-- while it holds that lock Rex can't start again, so the shell closes them first.
+local start = 'exec 3>&- 4>&- 5>&- 6>&- 7>&- 8>&- 9>&-; exec "$@"'
+rex.exec.start({ "/bin/sh", "-c", start, "sh", bun, cli, "daemon" }, { detach = true, stdout = false, stderr = false })
