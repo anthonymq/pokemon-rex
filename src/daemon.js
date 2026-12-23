@@ -9,7 +9,7 @@ import { AGENTS_FILE, PID_FILE, daemonPid, partnerOf, hasPartner, showNote } fro
 import { connect, sendFrom, flushOutbox, playNoteSound } from "./client.js";
 import { REX, TERMINAL, LABELS, rex, api, ensureSidebar, fitSidebar, sidebarPrefs, blockCall, sessions as listSessions, view, windowBlocks, labelOf } from "./rex.js";
 
-const blocks = new Map(); // block id -> { session, records: Map<id, record>, cwd, project, since: {s, at}, subPrev, turn: {at, head} }
+const blocks = new Map(); // block id -> { session, records: Map<id, record>, cwd, project, since: {s, at}, subPrev, turn: {at, ran, head, branch} }
 const sessionLabels = new Map();
 const blockInfo = new Map(); // block id -> { window, label }
 const projects = new Map(); // cwd -> project key
@@ -137,12 +137,15 @@ function track(block, b) {
     const prev = b.since;
     if (prev?.s !== s) {
       // A turn starts with the first working state and lasts through blocked spells until idle.
-      if (s === "working" && !b.turn) b.turn = { at: now, head: headOf(b.cwd), branch: branchOf(b.cwd) };
+      // `ran` adds up its working spells: the time it waited on the person isn't time it ran.
+      if (s === "working" && !b.turn) b.turn = { at: now, ran: 0, head: headOf(b.cwd), branch: branchOf(b.cwd) };
+      if (prev?.s === "working" && b.turn) b.turn.ran += now - prev.at;
       // Done and idle count as one. A working agent going quiet finished a task.
       if (prev?.s === "working" && s === "idle") {
+        const ms = b.turn?.ran ?? now - prev.at;
         held.set(block, { away: focusOf.get(b.session) !== block });
-        log(`task finished in ${projectLabel(project)} after ${Math.round((now - prev.at) / 1000)}s (${app ?? "?"})`);
-        const partner = partnerOf(project), ms = now - prev.at;
+        log(`task finished in ${projectLabel(project)} after ${Math.round(ms / 1000)}s (${app ?? "?"})`);
+        const partner = partnerOf(project);
         const finished = Promise.resolve(b.turn?.branch ?? null).then((branch) => send("taskFinished", project, partner, ms, app, branch));
         if (b.turn) reportCommit(b.session, project, b.cwd, b.turn, finished);
       }
