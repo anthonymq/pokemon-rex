@@ -129,7 +129,7 @@ rex.action{
       items[#items + 1] = {
         id = tostring(e.index), title = e.name, icon = "star",
         subtitle = tostring(e.balls) .. " free Poke Balls",
-        detail = "leaves in " .. elapsed(e.expiresIn),
+        detail = e.staying and "stays until caught" or "leaves in " .. elapsed(e.expiresIn),
       }
       targets[tostring(e.index)] = tostring(e.id) .. ":" .. tostring(e.at)
     end

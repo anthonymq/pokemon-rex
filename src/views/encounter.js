@@ -5,7 +5,7 @@
 // the balls to throw. The tall grass waits below the screen, in the red housing.
 import { game, nameOf, memberName, throwRate, partyOf, progress, ITEMS, ENCOUNTER_MS, WILD_MAX } from "../game.js";
 import { call } from "../client.js";
-import { sprite, artOf, wildNow, keepDialogAlive } from "../core.js";
+import { artOf, wildNow, keepDialogAlive } from "../core.js";
 import { C, art, runApp, clip, len, wrap } from "../term.js";
 
 const BALLS = [["poke", "Poke Ball"], ["great", "Great Ball"], ["ultra", "Ultra Ball"]];
@@ -152,6 +152,8 @@ export function runEncounter() {
     const index = indexOf();
     if (index < 0) return select(0);
     const id = pick.id;
+    // The server keeps a legendary from a milestone: there is no leaving it behind.
+    if (pick.staying) { note = `${nameOf(id)} stays until it's caught.`; return; }
     busy = true;
     call("runAway", index).then(() => finish(`Got away from ${nameOf(id)}.`, id), (error) => { note = error.message; }).finally(() => { busy = false; });
   }
@@ -176,9 +178,9 @@ export function runEncounter() {
     const revealed = throwing && step >= end;
     const escaped = revealed && !["caught", "fled", "gone"].includes(throwing.outcome);
     const fleeing = revealed && ["fled", "gone"].includes(throwing.outcome);
-    // What can be thrown: the encounter's Poke Balls, and Great and Ultra Balls while the bag has some.
+    // What can be thrown: Poke Balls (the encounter's free ones, then the bag's), and Great and Ultra Balls while the bag has some.
     const bag = throwing?.bag ?? g.bag;
-    const balls = BALLS.map(([ball, label], i) => ({ ball, label, key: i + 1, n: ball === "poke" ? e.balls : bag[ball] ?? 0 }))
+    const balls = BALLS.map(([ball, label], i) => ({ ball, label, key: i + 1, n: (ball === "poke" ? e.balls : 0) + (bag[ball] ?? 0) }))
       .filter((b) => b.ball === "poke" || b.n);
 
     // The housing with the screen in it: the field over the text box. Under the screen, a gap
@@ -200,9 +202,9 @@ export function runEncounter() {
     if (!throwing || step < 9 || escaped || (fleeing && step < end + 3)) {
       const sw = ww, sh = wh;
       const fleeX = fleeing ? Math.min(W - sw, wx + (step - end) * 3) : wx;
-      s.image("wild", sprite(id), fleeX, wy, sw, sh, { ...STAGE, dy: !throwing && !result && s.phase ? 5 : 0 });
+      s.image("wild", artOf(id, e.shiny), fleeX, wy, sw, sh, { ...STAGE, dy: !throwing && !result && s.phase ? 5 : 0 });
     } else if (step === 9) {
-      s.image("wild", sprite(id), wx + Math.floor(ww / 4), wy + Math.floor(wh / 4),
+      s.image("wild", artOf(id, e.shiny), wx + Math.floor(ww / 4), wy + Math.floor(wh / 4),
         Math.max(2, Math.floor(ww / 2)), Math.max(1, Math.floor(wh / 2)), STAGE);
     }
 
@@ -301,13 +303,13 @@ export function runEncounter() {
       const x = 2 + i * 5, w = wild[i], on = same(w, pick);
       s.fill(x, ty, 4, 2, !w ? C.redDark : on ? C.lcd : C.lcdDim, C.ink);
       if (!w) continue;
-      s.image(`q:${w.id}:${w.at}`, sprite(w.id), x, ty, 4, 2);
+      s.image(`q:${w.id}:${w.at}`, artOf(w.id, w.shiny), x, ty, 4, 2);
       if (on) s.put(x, ty + 2, "▀".repeat(4), { fg: C.amber });
       s.hit(x, ty, 4, 2, () => { if (!result) select(i); });
     }
     const gx = 3 + WILD_MAX * 5, keys = "← → CHOOSE  Q CLOSE";
     label("grass", gx, ty, clip(`TALL GRASS ${wild.length}/${WILD_MAX}`, W - gx - 2), "cream");
-    if (!result) label("leaves", gx, ty + 1, clip(`LEAVES IN ${until(ENCOUNTER_MS - (now - e.at))}`, W - gx - 2), "rose");
+    if (!result) label("leaves", gx, ty + 1, clip(e.staying ? "STAYS UNTIL CAUGHT" : `LEAVES IN ${until(ENCOUNTER_MS - (now - e.at))}`, W - gx - 2), "rose");
     if (W - 2 - len(keys) >= gx) label("keys", W - 2 - len(keys), H - 1, keys, "rose");
     for (const args of labels) s.pixel(...args);
   }

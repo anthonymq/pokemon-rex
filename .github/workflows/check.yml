@@ -1,0 +1,19 @@
+name: check
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          repository: anthonymq/pokedex-agents-server
+          path: pokedex-agents-server
+      - uses: oven-sh/setup-bun@v2
+      - name: game.js and pokemon.js copies match the server's
+        run: POKEDEX_SERVER_DIR="$PWD/pokedex-agents-server" scripts/sync-game.sh --check
+      - run: bun test ./tests

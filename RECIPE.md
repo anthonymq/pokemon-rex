@@ -77,7 +77,7 @@ With no agents, the list says agents appear when they report status (OSC 7501). 
 - Kitty images at `z=-1` sit above cell backgrounds and below text. Keep screen interiors transparent so fills and selection stay visible.
 - `POKEDEX_DUMP` never starts the daemon and skips `keepDialogAlive`.
 - Test panes in a live Rex are seen by the real daemon and change the real save. QA uses an isolated server: `POKEDEX_STATE=<tmp> POKEDEX_PORT=<other>`, never 7151 or `~/.local/state`.
-- `spawn`, `catch` and `release` are debug only: the server refuses them unless started with `POKEDEX_DEBUG=1`.
+- `spawn` and `catch` are debug only: the server refuses them unless started with `POKEDEX_DEBUG=1`.
 - Never edit `src/game.js` or `src/pokemon.js`. Change the server, then run `scripts/sync-game.sh`.
 - Public sharing (`pokedex share`, the X post) shows Pokemon, levels and totals, never project names or paths.
 - Rex only knows a pane's real size on screen. A sidebar opened in a background tab settles to its width when first shown.

@@ -101,7 +101,7 @@ switch (cmd) {
   }
   case "wild": {
     const wild = wildNow(game()).map((e, index) => ({
-      ...e, index, name: nameOf(e.id), expiresIn: Math.max(0, e.at + ENCOUNTER_MS - Date.now()),
+      ...e, index, name: nameOf(e.id), expiresIn: e.staying ? null : Math.max(0, e.at + ENCOUNTER_MS - Date.now()),
     }));
     if (args.includes("--json")) console.log(JSON.stringify(wild));
     else console.log(wild.map((e) => `${e.index} ${e.name} (${e.balls} balls)`).join("\n") || "The tall grass is empty.");
@@ -220,7 +220,8 @@ switch (cmd) {
   pokedex set alert off|on|smart   pop a toast for a new wild Pokemon: never, always,
                              or only while no agent is working (smart, the default)
   pokedex set hard-mode on|off     an agent left waiting on you too long costs its next task's XP
-  pokedex catch <n> | release <n>  debug only: needs a server started with POKEDEX_DEBUG=1
+  pokedex release <n>        let a species go: it leaves the Pokedex, the party and its projects
+  pokedex catch <n>          debug only: needs a server started with POKEDEX_DEBUG=1
   pokedex spawn [n]          debug only: a wild Pokemon (n, else any) in the tall grass
   pokedex share              post progress on X (card image on the clipboard)
   pokedex import-herdr [shared.json] [--force]

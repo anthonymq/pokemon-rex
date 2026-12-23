@@ -27,5 +27,5 @@ The Pokedex for Rex: a client of pokedex-agents-server. `init.lua` registers the
 - This checkout is what Rex runs, so a saved edit is live the next time a view opens.
 - `src/client.js` talks to the server and starts it when it's down. `src/daemon.js` follows Rex's agents. `src/views/*` draw the terminal views.
 - `src/game.js` and `src/pokemon.js` are copies from the server: refresh them with `scripts/sync-game.sh`.
-- No test suite. Check a change with `bun build --no-bundle <file>` and by opening the view, against an isolated server when it writes.
+- Tests: `bun run test` (the daemon against a stand-in `rex` and server, and the queue's positions). The views have none: check a change with `bun build --no-bundle <file>` and by opening the view, against an isolated server when it writes.
 - Commit messages: a plain sentence, no prefix.

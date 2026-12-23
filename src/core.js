@@ -2,7 +2,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { ROOT, STATE_DIR, readJson, settings, shared, remoteState } from "./herdr.js";
-import { PARTNERS, CAUGHT, ENCOUNTER_MS, RULES_VERSION, projectLabel, savedKey, quests, liveStreak, liveWeek, gymView, shouldAlert, defaultPartner as basePartner } from "./game.js";
+import { PARTNERS, CAUGHT, RULES_VERSION, expired, projectLabel, savedKey, quests, liveStreak, liveWeek, gymView, shouldAlert, defaultPartner as basePartner } from "./game.js";
 import { BUN, CLI, LABELS, view, findWindow, windowBlocks, labelOf, openFloat, api } from "./rex.js";
 import { FRAMES } from "./anim.js";
 import { showDialog, forgetDialog } from "./dialogs.js";
@@ -78,8 +78,9 @@ export const agentsSnapshot = () => readJson(AGENTS_FILE, { at: 0, agents: [], s
 // News from the server: every app's, kept a day. Rex shows as toasts only those Rex caused.
 export const notes = () => remoteState()?.notes ?? [];
 // The tall grass: wild Pokemon still waiting, oldest first. A position here is the index
-// throwBall and runAway take (the server drops the expired ones before counting).
-export const wildNow = (g, now = Date.now()) => g.wild.filter((e) => now - e.at <= ENCOUNTER_MS);
+// throwBall and runAway take (the server drops the expired ones before counting, by the same rule: a
+// legendary from a milestone never expires).
+export const wildNow = (g, now = Date.now()) => g.wild.filter((e) => !expired(e, now));
 // Agents working right now, from the daemon's snapshot: what the "smart" alert setting waits on.
 export const busyAgents = () => agentsSnapshot().agents.filter((a) => a.state === "working").length;
 // Whether a note may pop up as a toast. Small news (quiet) never does; a new wild Pokemon only
@@ -104,10 +105,22 @@ export function daemonPid() {
   if (!pid) return null;
   try {
     process.kill(pid, 0);
-    return pid;
   } catch {
     return null;
   }
+  return isDaemon(pid) ? pid : null;
+}
+// Whether `pid` still is a daemon: after a crash or a reboot another process can get the number the file
+// kept. Asked once per pid, as views draw from it. Without an answer from ps, the file is believed.
+const asked = new Map();
+function isDaemon(pid) {
+  if (pid === process.pid) return true;
+  if (!asked.has(pid)) {
+    let command = "";
+    try { command = Bun.spawnSync(["ps", "-ww", "-o", "command=", "-p", String(pid)], { stdout: "pipe", stderr: "ignore", timeout: 2000 }).stdout.toString().trim(); } catch {}
+    asked.set(pid, !command || /pokedex(\.js)?\s+daemon\b/.test(command));
+  }
+  return asked.get(pid);
 }
 export function ensureDaemon() {
   // A dumped frame (POKEDEX_DUMP, for tools/preview.py) draws from the files as they are: a daemon

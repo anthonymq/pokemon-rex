@@ -219,7 +219,8 @@ pokedex status                 # daemon, trainer, options and agents as text
                                # also any reports queued for the server, and a rules mismatch
 pokedex set alert smart        # off | on | smart: toasts for new wild Pokemon
 pokedex set hard-mode off      # on: mascots can faint
-pokedex catch 25               # debug only (server started with POKEDEX_DEBUG=1); release 25 undoes it
+pokedex catch 25               # debug only (server started with POKEDEX_DEBUG=1)
+pokedex release 25             # let a species go: it leaves the Pokedex, the party and its projects
 pokedex spawn 143              # debug only: a wild Snorlax (no number: any) in the tall grass, then the battle
 pokedex stop | log             # the daemon
 ```
