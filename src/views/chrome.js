@@ -1,7 +1,7 @@
 // What the dialogs share with the sidebar: the housing-red plate with the lens, a title in
 // the pixel font and the status lights, over the pink rule, and a red column down each side so
 // the screen sits in a red frame (the footer closes it). Returns the first free row.
-import { C, art, len } from "../term.js";
+import { C, art, light, len } from "../term.js";
 
 const plain = { crop: false };
 
@@ -13,9 +13,9 @@ export function plate(s, title, onClose) {
   const big = 6 + len(title) * 2 + 18 <= W;
   s.pixel("title", 6, 0, title, "cream", big ? 2 : 1);
   if (W >= 30) {
-    s.image("l1", art("light-off"), W - 16, 0, 2, 1, plain);
-    s.image("l2", art("light-cyan"), W - 14, 0, 2, 1, plain);
-    s.image("l3", art("light-lcd"), W - 12, 0, 2, 1, plain);
+    light(s, "l1", "off", W - 16, 0);
+    light(s, "l2", "cyan", W - 14, 0);
+    light(s, "l3", "lcd", W - 12, 0);
   }
   s.fill(W - 8, 0, 7, 1, C.redDark, C.cream);
   s.pixel("close", W - 7, 0, "ESC x", "cream");

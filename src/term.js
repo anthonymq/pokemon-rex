@@ -4,6 +4,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { STATE_DIR, ROOT, readJson } from "./herdr.js";
 import { cropSquare } from "./png.js";
+import { paint, runs } from "./cells.js";
 
 // The Pokedex device palette, from pokemon-herdr's layout.
 export const C = {
@@ -13,10 +14,17 @@ export const C = {
   soft: "#b6c6b8", off: "#6e2930", done: "#b9dc92",
 };
 
+// In a native Rex block (src/blocks.js) a view has no terminal: frames go out on stdout as the rows that
+// changed, input comes in on stdin, one JSON message a line. Pictures become text cells (cells.js).
+export const IN_BLOCK = process.env.POKEDEX_UI === "block";
+
 // The pixel font (PxPlus IBM VGA) as pictures: one strip of glyphs per ink, drawn by
 // tools/make_art.py. A glyph has the shape of a terminal cell, so text set with
 // Screen.pixel() lines up with ordinary text.
 export const art = (name) => path.join(ROOT, "assets", "ui", `${name}.png`);
+// A status light, as a picture of 2 cells or a dot.
+const LIGHTS = { yellow: C.yellow, cyan: C.cyan, lcd: C.lcd, off: C.off };
+export const light = (s, slot, colour, x, y) => s.image(slot, art(`light-${colour}`), x, y, 2, 1, { crop: false, alt: ["●", LIGHTS[colour]] });
 const FONT = readJson(art("font").replace(/\.png$/, ".json"), { glyphs: "", w: 32, h: 64 });
 const INKS = { cream: C.cream, ink: C.ink, rose: C.rose, lcd: C.lcd, mute: C.mute, band: C.band, flame: C.flame, cyan: C.cyan, amber: C.amber, soft: C.soft };
 
@@ -131,8 +139,10 @@ export class Screen {
   }
   // A picture over a box of cells. `slot` names the place so a moved picture replaces itself.
   // The art is cropped square around its opaque pixels; `dy` nudges it down by pixels (bobbing).
-  // `rect` shows one part of the picture instead.
-  image(slot, file, x, y, cols, rows, { dy = 0, crop = true, min = 40, rect = null } = {}) {
+  // `rect` shows one part of the picture instead. `alt` ([text, colour]) stands for a picture of words
+  // where pictures are drawn as text cells, too coarse to read.
+  image(slot, file, x, y, cols, rows, { dy = 0, crop = true, min = 40, rect = null, alt = null } = {}) {
+    if (IN_BLOCK && alt) return this.put(x, y, clip(alt[0], cols), { fg: alt[1], bold: true });
     if (x < 0 || y < 0 || x + cols > this.cols || y + rows > this.rows) return;
     this.wanted.set(slot, { file, x, y, cols, rows, dy, crop: rect ?? (crop ? cropSquare(file, min) : null) });
   }
@@ -140,6 +150,11 @@ export class Screen {
   // the letters (two cells by two rows each). Returns the cells used. A letter the font strip
   // lacks is written as ordinary text.
   pixel(slot, x, y, text, ink = "cream", size = 1) {
+    if (IN_BLOCK) {
+      const letters = [...String(text)];
+      this.put(x, y, letters.join(" ".repeat(size - 1)), { fg: INKS[ink] ?? C.cream, bold: size > 1 });
+      return letters.length * size;
+    }
     const file = art(`font-${ink}`);
     let i = 0;
     for (const ch of String(text)) {
@@ -162,7 +177,13 @@ export class Screen {
     }
     return false;
   }
+  // The cells with the pictures in them, as rows of runs (cells.js), for a native block.
+  rowsAsText() {
+    paint(this.cells, [...this.wanted.values()]);
+    return this.cells.map(runs);
+  }
   flush() {
+    if (IN_BLOCK) return this.send();
     let out = "";
     this.pending = "";
     for (let y = 0; y < this.rows; y++) {
@@ -200,6 +221,17 @@ export class Screen {
       this.slots.set(slot, { id, pid, sig: sig(want) });
     }
     if (out) this.out.write(`${ESC}[?2026h${out}${ESC}[0m${ESC}[?2026l`);
+  }
+  // To a native block: the rows that changed since the last frame, all of them after a refresh().
+  send() {
+    const full = !this.prevRows.length, rows = {};
+    this.rowsAsText().forEach((row, y) => {
+      const now = JSON.stringify(row);
+      if (now === this.prevRows[y]) return;
+      this.prevRows[y] = now;
+      rows[y + 1] = row;
+    });
+    if (full || Object.keys(rows).length) this.out.write(`${JSON.stringify({ rows, full })}\n`);
   }
   // Sends a PNG to the terminal; placements refer to it by id afterwards. Returns the escape
   // text to send (empty when the terminal already has it) and the id.
@@ -270,9 +302,9 @@ export function parseInput(data) {
 // (the tick flips screen.phase, which is all the animation there is).
 export function runApp({ render, onEvent, tick = 500, onTick }) {
   const screen = new Screen();
-  let closed = false;
+  let closed = false, sized = !IN_BLOCK;
   const draw = () => {
-    if (closed) return;
+    if (closed || !sized) return;
     try {
       screen.begin();
       render(screen);
@@ -284,7 +316,7 @@ export function runApp({ render, onEvent, tick = 500, onTick }) {
   const quit = (code = 0, error = null) => {
     if (closed) return;
     closed = true;
-    screen.stop();
+    if (!IN_BLOCK) screen.stop();
     try { process.stdin.setRawMode?.(false); } catch {}
     if (error) console.error(error);
     process.exit(code);
@@ -297,29 +329,53 @@ export function runApp({ render, onEvent, tick = 500, onTick }) {
     fake.phase = Number(process.env.POKEDEX_PHASE ?? 0);
     fake.begin();
     render(fake);
+    if (IN_BLOCK) {
+      fake.rowsAsText();
+      fake.wanted.clear();
+    }
     fs.writeFileSync(process.env.POKEDEX_DUMP, JSON.stringify({
       cols, rows, cells: fake.cells.map((row) => row.map((c) => [c.ch, c.fg, c.bg, c.bold ? 1 : 0])),
       images: [...fake.wanted.values()],
     }));
     process.exit(0);
   }
-  if (!process.stdout.isTTY || !process.stdin.isTTY) {
-    console.error("pokedex: this view needs a terminal");
-    process.exit(1);
-  }
-  process.stdin.setRawMode(true);
-  process.stdin.resume();
-  screen.start();
-  process.stdin.on("data", (d) => {
-    for (const ev of parseInput(d.toString("utf8"))) {
-      if (ev.key === "ctrl+c") return quit();
-      if (ev.focus) { screen.refresh(); continue; }
-      if (ev.mouse && screen.click(ev)) continue;
-      onEvent?.(ev, screen);
+  const take = (ev) => {
+    if (ev.key === "ctrl+c") return quit();
+    if (ev.focus) return screen.refresh();
+    if (ev.mouse && screen.click(ev)) return;
+    onEvent?.(ev, screen);
+  };
+  if (IN_BLOCK) {
+    // The daemon's messages: { size: [cols, rows] }, { refresh: true } or { ev } (an event as below). The
+    // first size starts the drawing; the daemon going away ends the view.
+    let buf = "";
+    process.stdin.setEncoding("utf8");
+    process.stdin.on("data", (d) => {
+      const messages = (buf + d).split("\n");
+      buf = messages.pop();
+      for (const m of messages.map((line) => JSON.parse(line))) {
+        if (m.size) [screen.cols, screen.rows] = m.size;
+        if (m.size || m.refresh) screen.refresh();
+        if (m.size) sized = true;
+        if (m.ev) take(m.ev);
+      }
+      draw();
+    });
+    process.stdin.on("end", () => quit());
+  } else {
+    if (!process.stdout.isTTY || !process.stdin.isTTY) {
+      console.error("pokedex: this view needs a terminal");
+      process.exit(1);
     }
-    draw();
-  });
-  process.stdout.on("resize", () => { screen.resize(); draw(); });
+    process.stdin.setRawMode(true);
+    process.stdin.resume();
+    screen.start();
+    process.stdin.on("data", (d) => {
+      parseInput(d.toString("utf8")).forEach(take);
+      draw();
+    });
+    process.stdout.on("resize", () => { screen.resize(); draw(); });
+  }
   process.on("SIGTERM", () => quit());
   process.on("SIGHUP", () => quit());
   let pending = null;
@@ -331,7 +387,7 @@ export function runApp({ render, onEvent, tick = 500, onTick }) {
   let ticks = 0;
   setInterval(() => {
     screen.phase ^= 1;
-    if (++ticks % Math.max(1, Math.round(2500 / tick)) === 0) screen.refresh();
+    if (++ticks % Math.max(1, Math.round(2500 / tick)) === 0 && !IN_BLOCK) screen.refresh();
     onTick?.(screen);
     draw();
   }, tick);

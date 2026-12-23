@@ -6,7 +6,7 @@
 import { game, nameOf, memberName, throwRate, partyOf, progress, ITEMS, ENCOUNTER_MS, WILD_MAX } from "../game.js";
 import { call } from "../client.js";
 import { artOf, wildNow, keepDialogAlive } from "../core.js";
-import { C, art, runApp, clip, len, wrap } from "../term.js";
+import { C, art, light, runApp, clip, len, wrap } from "../term.js";
 
 const BALLS = [["poke", "Poke Ball"], ["great", "Great Ball"], ["ultra", "Ultra Ball"]];
 const same = (a, b) => a && b && a.id === b.id && a.at === b.at;
@@ -188,7 +188,7 @@ export function runEncounter() {
     const chin = H >= 24 ? 4 : 3, boxH = H >= 22 ? 6 : Math.max(5, balls.length + 3);
     const top = 1, fh = H - top - boxH - chin, by = top + fh, ty = H - 3;
     s.fill(0, 0, W, H, C.red, C.cream);
-    ["cyan", "yellow", "lcd"].forEach((light, i) => s.image(`light:${i}`, art(`light-${light}`), 2 + i * 2, 0, 2, 1, { crop: false }));
+    ["cyan", "yellow", "lcd"].forEach((colour, i) => light(s, `light:${i}`, colour, 2 + i * 2, 0));
     label("title", 9, 0, clip("WILD POKEMON", W - 11), "cream");
     s.image("battle-field", art("battle-field"), 1, top, W - 2, fh,
       { rect: { x: 0, y: 7 * 16, w: (W - 2) * 8, h: fh * 16 } });

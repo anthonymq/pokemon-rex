@@ -88,7 +88,23 @@ export function windowCells(session, win) {
   return { cols: 160, rows: 48 };
 }
 
-const command = (view, args = []) => ({
+// Native blocks (blocks/init.lua, src/blocks.js): this creator offers one block type per dialog. The sidebar
+// stays a terminal: a block can't show its pictures or report its news as a program status.
+export const CREATOR = "com.anthonymq.pokedex";
+export const VIEWS = ["collection", "trainer", "encounter", "recap", "party", "toast"];
+// Whether `types` (rex block types --json) offers ours, with its plugin running.
+export const offersBlocks = (types) => (types?.creators ?? []).some((c) => c.name === CREATOR && !c.availability && c.flavors?.some((f) => f.name === VIEWS[0]));
+// Dialogs open as native blocks when this Rex has them ready, unless config.json says { "ui": "terminal" }.
+let offered = { at: 0, ready: false };
+function useBlocks() {
+  if (settings().ui === "terminal") return false;
+  if (Date.now() - offered.at > 5000) offered = { at: Date.now(), ready: offersBlocks(rex(["block", "types", "--json"]).value) };
+  return offered.ready;
+}
+// The pane a view runs in: our own block type, else a terminal running it.
+const pane = (view, args = []) => (VIEWS.includes(view) && useBlocks() ? {
+  flavor: `${CREATOR}.${view}`, label: LABELS[view] ?? "Pokedex", options: { args },
+} : {
   flavor: `${TERMINAL}.shell`,
   label: LABELS[view] ?? "Pokedex",
   options: { command: [BUN, CLI, view, ...args], shell: "none", cwd: ROOT },
@@ -105,7 +121,7 @@ export function openFloat(session, win, name, { args = [], focus = true, place =
   const x = place === "right" ? 1 - w - 0.01 : (1 - w) / 2;
   const y = place === "center" ? (1 - h) / 2 : 0.03;
   return newAnimatedLayer(session, {
-    window_id: win.window_id, bounds: [x, y, w, h], focus, place, layout: { block: command(name, args) },
+    window_id: win.window_id, bounds: [x, y, w, h], focus, place, layout: { block: pane(name, args) },
   });
 }
 
@@ -153,7 +169,7 @@ function openSidebar(session, win) {
   // `ratio` is the share of the part that comes first, so a right-hand sidebar leaves 1 - width.
   return api(session, "session.new_split", {
     anchor_id: anchor, direction: "horizontal", side: side === "left" ? "before" : "after",
-    ratio: side === "left" ? width : 1 - width, focus: false, layout: { block: command("sidebar") },
+    ratio: side === "left" ? width : 1 - width, focus: false, layout: { block: pane("sidebar") },
   });
 }
 // Puts an open sidebar back to the configured width by moving its border. Rex's "Autobalance

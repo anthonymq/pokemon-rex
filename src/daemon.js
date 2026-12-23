@@ -7,6 +7,7 @@ import { writeJson, readJson, shared, settings, STATE_DIR } from "./herdr.js";
 import { nameOf, projectLabel, game, levelOf, memberKey, mascotShiny, PARTNERS } from "./game.js";
 import { AGENTS_FILE, PID_FILE, daemonPid, partnerOf, hasPartner, showNote } from "./core.js";
 import { connect, sendFrom, flushOutbox, playNoteSound } from "./client.js";
+import { hostBlocks, onBlockEvent, onBlockClosed, onSessionDestroyed, stopBlocks } from "./blocks.js";
 import { REX, TERMINAL, LABELS, rex, api, ensureSidebar, fitSidebar, sidebarPrefs, blockCall, sessions as listSessions, view, windowBlocks, labelOf } from "./rex.js";
 
 const blocks = new Map(); // block id -> { session, records: Map<id, record>, cwd, project, since: {s, at}, subPrev, turn: {at, ran, head, branch} }
@@ -334,6 +335,7 @@ function scan() {
       if (w.session === s.session_id && [...blockInfo].some(([, b]) => b.window === win && b.label === "Pokedex")) autoSidebar(s.session_id, win, 0);
     }
     const list = rex(["block", "ls", "-s", s.session_id, "--json"]).value?.blocks ?? [];
+    hostBlocks(s.session_id, list, log);
     for (const blk of list) {
       if (blk.creator_name !== TERMINAL) continue;
       const records = blockCall(s.session_id, blk.block_id, "program_status").value?.records ?? [];
@@ -362,6 +364,7 @@ function onEvent(ev) {
   if (ev.type === "session_destroyed") {
     const id = ev.payload.session_id;
     sessionLabels.delete(id);
+    onSessionDestroyed(id);
     for (const [block, b] of blocks) if (b.session === id) blocks.delete(block);
     return touch();
   }
@@ -392,12 +395,13 @@ function onEvent(ev) {
       setTimeout(() => { pending.delete(session); refreshSession(session); touch(); }, 300);
       return;
     case "block_closed":
+      onBlockClosed(p.block_id);
       blocks.delete(p.block_id);
       blockInfo.delete(p.block_id);
       seen.delete(p.block_id);
       return touch();
     case "block_event": {
-      if (p.creator_name !== TERMINAL) return;
+      if (p.creator_name !== TERMINAL) return onBlockEvent(session, p);
       const block = p.block_id;
       if (p.name === "process_changed") {
         const b = blocks.get(block);
@@ -439,6 +443,7 @@ export async function runDaemon() {
   writeJson(PID_FILE, process.pid);
   const stop = () => {
     try { if (daemonPid() === process.pid) fs.unlinkSync(PID_FILE); } catch {}
+    stopBlocks();
     process.exit(0);
   };
   process.on("SIGTERM", stop);
@@ -487,6 +492,7 @@ export async function runDaemon() {
       }
     }
     await proc.exited;
+    stopBlocks();
     log("event stream ended; retrying in 5 s");
     writeJson(AGENTS_FILE, { at: Date.now(), pid: process.pid, own: APP, agents: [], sessions: [] });
     await Bun.sleep(5000);

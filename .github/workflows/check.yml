@@ -2,6 +2,7 @@ name: check
 
 on:
   push:
+    branches: [main]
   pull_request:
 
 jobs:
@@ -10,13 +11,17 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       # A rules change comes as a branch of the same name in both repos: compare with that one while it
-      # exists, else with the server's main.
+      # exists (this PR's, or the one it is stacked on), else with the server's main.
       - name: find the server's branch
         id: server
         env:
           BRANCH: ${{ github.head_ref || github.ref_name }}
+          BASE: ${{ github.base_ref || 'main' }}
         run: |
-          if git ls-remote --exit-code https://github.com/anthonymq/pokedex-agents-server "refs/heads/$BRANCH" > /dev/null; then ref="$BRANCH"; else ref=main; fi
+          ref=main
+          for branch in "$BASE" "$BRANCH"; do
+            if git ls-remote --exit-code https://github.com/anthonymq/pokedex-agents-server "refs/heads/$branch" > /dev/null; then ref="$branch"; fi
+          done
           echo "comparing with pokedex-agents-server $ref"
           echo "ref=$ref" >> "$GITHUB_OUTPUT"
       - uses: actions/checkout@v4
@@ -27,4 +32,4 @@ jobs:
       - uses: oven-sh/setup-bun@v2
       - name: game.js and pokemon.js copies match the server's
         run: POKEDEX_SERVER_DIR="$PWD/pokedex-agents-server" scripts/sync-game.sh --check
-      - run: bun test ./tests
+      - run: bun run test

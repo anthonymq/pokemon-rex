@@ -27,5 +27,7 @@ The Pokedex for Rex: a client of pokedex-agents-server. `init.lua` registers the
 - This checkout is what Rex runs, so a saved edit is live the next time a view opens.
 - `src/client.js` talks to the server and starts it when it's down. `src/daemon.js` follows Rex's agents. `src/views/*` draw the terminal views.
 - `src/game.js` and `src/pokemon.js` are copies from the server: refresh them with `scripts/sync-game.sh`.
-- Tests: `bun run test` (the daemon against a stand-in `rex` and server, and the queue's positions). The views have none: check a change with `bun build --no-bundle <file>` and by opening the view, against an isolated server when it writes.
+- A dialog runs in a terminal pane or behind a native block (`blocks/init.lua`, `src/blocks.js`, `POKEDEX_UI=block`); the sidebar only in a terminal, for its pictures and alerts. Never print from a dialog: in a block its stdout carries frames. A picture of words, or one a cell high, needs an `alt` in `Screen.image()`: blocks draw pictures as text cells.
+- Rex's block API is undocumented. `rex config check`, `rex server status` and the server's log say what's wrong with `blocks/init.lua`; `rex block call -b B resize '{"columns":76,"rows":26}'` then `rex capture -b B` shows a block with no Rex app connected.
+- Tests: `bun run test` (the daemon against a stand-in `rex` and server, the queue's positions, and a block's way from hello to frame; the Lua files only run in Rex). The views have none: check a change with `bun build --no-bundle <file>` and by opening the view, against an isolated server when it writes.
 - Commit messages: a plain sentence, no prefix.

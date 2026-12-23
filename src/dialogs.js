@@ -45,11 +45,11 @@ export function newAnimatedLayer(session, { window_id, bounds, layout, focus, pl
 }
 
 export function showDialog(session, open, args) {
-  const proc = blockCall(session, open.block, "process");
-  if (!proc.ok || !proc.value?.child) return { ok: false, error: "dialog process exited" };
   const request = dialogRequest(open.block);
-  // Rex's child is its login wrapper. The view registers its own process ID.
-  if (request?.pid && !signalDialog(request.pid, 0)) return { ok: false, error: "dialog process exited" };
+  // The view registers its own process ID. Until it has, a terminal's child tells (Rex's is its login
+  // wrapper; a native block has none).
+  const alive = request?.pid ? signalDialog(request.pid, 0) : Boolean(blockCall(session, open.block, "process").value?.child);
+  if (!alive) return { ok: false, error: "dialog process exited" };
   if (args.length && JSON.stringify(args) !== JSON.stringify(request?.args ?? [])) {
     // A view opts into changed arguments only when it supplies an onShow callback.
     if (!request?.acceptsArgs) return { ok: false, error: "dialog arguments changed" };

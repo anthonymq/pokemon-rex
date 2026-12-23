@@ -175,3 +175,10 @@ rex.bind("ctrl+a>w", "pokedex_tall_grass")
 -- while it holds that lock Rex can't start again, so the shell closes them first.
 local start = 'exec 3>&- 4>&- 5>&- 6>&- 7>&- 8>&- 9>&-; exec "$@"'
 rex.exec.start({ "/bin/sh", "-c", start, "sh", bun, cli, "daemon" }, { detach = true, stdout = false, stderr = false })
+
+-- The dialogs as native Rex blocks, on a Rex that has them (1.1): the daemon draws them (blocks/init.lua,
+-- src/blocks.js). Without them, or with { "ui": "terminal" } in config.json, they run in terminal panes.
+-- The sidebar always does: a block can't show its pictures or raise its alerts.
+if rex.plugin then
+  rex.plugin{ name = "pokedex", module = "pokedex.blocks", settings = { bun = bun, cli = cli } }
+end

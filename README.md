@@ -197,6 +197,7 @@ Optional, in `~/.local/state/rex-pokedex/config.json`:
 | `sidebar.auto` | Keep the sidebar open in every session's current tab, so it is there wherever you switch. |
 | `labels.enabled` | Name agent tabs after their mascot. |
 | `toasts.enabled` | The floating news pane (on by default). |
+| `ui` | `"terminal"` keeps the dialogs in painted terminal panes on a Rex that has native blocks (see below). |
 
 Game options are the server's, shared with pokemon-herdr, and shown by `pokedex status` and on the trainer card: `pokedex set alert off|on|smart` and `pokedex set hard-mode on|off`.
 
@@ -229,9 +230,26 @@ pokedex stop | log             # the daemon
 
 ---
 
+## Native blocks
+
+On Rex Server 1.1 (a preview for now), every dialog is a native Rex block instead of a program in a terminal: six block types, `com.anthonymq.pokedex.collection`, `.trainer`, `.encounter`, `.recap`, `.party` and `.toast`. `init.lua` declares them, so there is nothing to turn on.
+
+![The battle and the Kanto Dex as native blocks](docs/blocks.png)
+
+- **They come back.** After `rex config reload` or a Rex restart every dialog is where it was, a hidden battle included. A terminal pane comes back as a shell.
+- **They open like any block**: `rex block new com.anthonymq.pokedex.collection`. `pokedex open` and the keys open them too, as before.
+- **The art is coarser.** Rex's Lua blocks can't show pictures yet, so sprites are drawn with block characters, 2 x 3 dots a cell, and the pixel font is ordinary text.
+- **The sidebar stays a terminal pane**, with its real sprites and Rex's native alerts, which a block can't have.
+
+Prefer the painted dialogs? Set `"ui": "terminal"` in the settings. An older Rex always gets them. Rex's block API is experimental and undocumented (this was built against 1.1.0-preview.3), so an update may break the blocks; that setting is the way back.
+
+---
+
 ## How it works
 
-Rex has no native mods or layouts, so this is a terminal app: a sidebar pane and floating dialogs, drawn with true color and the real sprites through kitty graphics, which Rex's terminal supports. The pixel-font headings are pictures too.
+Every view draws a grid of cells and pictures. In a terminal pane it is an ordinary terminal app, in true color, with the real sprites and the pixel-font headings through kitty graphics, which Rex's terminal supports.
+
+- **In a native block** the same view runs without a terminal. A block (`blocks/init.lua`) only paints rows and reports its size, keys and clicks as Rex events. The daemon hears them, runs the view and sends back the rows that changed, over one connection (`blocks/pump.lua`). Rex stops any program a block starts itself after 30 seconds, which is why the daemon does it.
 
 - **The game** is the [Pokedex agents server](https://github.com/anthonymq/pokedex-agents-server)'s. It plays the rules and keeps your progress. Every pokedex process follows it live and sends it what happens, so Rex and Herdr play one save.
 - **A daemon** (`pokedex daemon`) follows `rex events --all` for every session. When an agent goes from working to idle or done, it reports the finished task to the server (and a commit, when the repo's HEAD moved to a new one during the turn, and the branch it ran on), and it shows the news Rex caused as toasts. A finished agent stays DONE until its pane gets focus, even if the agent reports idle first (a finish watched in its own pane stays DONE until you leave and come back); after that, a done the agent leaves behind shows as idle. Rex doesn't say which session the app shows, so focus means the focused pane of a session's active tab. It starts with the Rex server, and any pokedex command restarts it if it is gone. XP only counts while it runs.
@@ -262,6 +280,8 @@ POKEDEX_DUMP=/tmp/frame.json POKEDEX_SIZE=100x34 bun bin/pokedex.js collection
 python3 tools/preview.py /tmp/frame.json /tmp/frame.png
 ```
 
+Add `POKEDEX_UI=block` to the first for the frame a native block shows.
+
 `python3 tools/make_art.py` redraws `assets/ui/`: the lens, the lights and the pixel-font glyph strips. `python3 tools/make_housing.py` redraws the sidebar housing slices (`assets/ui/housing-*.png`) and `python3 tools/make_battle.py` the battle backdrop, boxes and Poke Balls (`battle-*.png`, `ball-*.png`).
 
 | File | |
@@ -271,7 +291,9 @@ python3 tools/preview.py /tmp/frame.json /tmp/frame.png
 | `src/daemon.js` | follows Rex events, tracks agents, awards XP |
 | `src/core.js` | mascots, news, toasts, opening dialogs |
 | `src/rex.js` | `rex` CLI wrappers: views, splits, floating panes |
-| `src/term.js`, `src/png.js` | the TUI kit: cells, kitty pictures, input; sprite cropping |
+| `src/term.js`, `src/png.js` | the TUI kit: cells, kitty pictures, input; PNG reading, sprite cropping |
+| `blocks/init.lua`, `blocks/pump.lua` | the native block types, and the connection their frames go through |
+| `src/blocks.js`, `src/cells.js` | runs a view behind each block (in the daemon); pictures as text cells |
 | `src/views/` | sidebar, collection, trainer (with `party.js`: party, starter, gifts, the New Pokedex tour), encounter (the battle stage), recap (the trainer's log), subparty (an agent's sub-agents), toast; `chrome.js` is their shared header |
 | `src/anim.js`, `assets/pokemon/anim/` | the working animations: PNG frames cut from PokeAPI's Black/White sprites, copied from pokemon-herdr |
 | `tools/` | `make_art.py` draws the UI art, `preview.py` renders a dumped frame |
